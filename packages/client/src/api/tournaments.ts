@@ -22,3 +22,14 @@ export interface CreateTournamentInput {
 export function createTournament(input: CreateTournamentInput): Promise<Tournament> {
   return apiRequest<Tournament>('/tournaments', { method: 'POST', body: input });
 }
+
+export function addGuestPlayer(tournamentId: string, name: string, email?: string): Promise<TournamentPlayerView> {
+  return apiRequest<TournamentPlayerView>(`/tournaments/${tournamentId}/players`, {
+    method: 'POST',
+    body: { type: 'guest', guest_name: name, ...(email ? { guest_email: email } : {}) },
+  });
+}
+
+export function removePlayer(tournamentId: string, playerId: string): Promise<void> {
+  return apiRequest<void>(`/tournaments/${tournamentId}/players/${playerId}`, { method: 'DELETE' });
+}

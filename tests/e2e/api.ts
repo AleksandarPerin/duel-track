@@ -15,10 +15,16 @@ async function ok<T>(res: Awaited<ReturnType<APIRequestContext['get']>>, what: s
 }
 
 // A fresh account (created through the API); sign in with it in the browser.
-export async function newAccount(request: APIRequestContext, name = 'E2E Organizer'): Promise<{ email: string; password: string; name: string }> {
+export async function newAccount(
+  request: APIRequestContext,
+  name = 'E2E Organizer',
+): Promise<{ id: string; email: string; password: string; name: string }> {
   const email = uniqueEmail('account');
-  await ok(await request.post('/api/auth/register', { data: { email, display_name: name, password: PASSWORD } }), 'register');
-  return { email, password: PASSWORD, name };
+  const { id } = await ok<{ id: string }>(
+    await request.post('/api/auth/register', { data: { email, display_name: name, password: PASSWORD } }),
+    'register',
+  );
+  return { id, email, password: PASSWORD, name };
 }
 
 // A tournament in 'registration' status; returns its public sign-up token.
@@ -37,4 +43,29 @@ export async function tournamentOpenForRegistration(request: APIRequestContext):
   await ok(await request.post(`/api/tournaments/${t.id}/registration/open`, { headers, data: {} }), 'open registration');
   const { token } = await ok<{ token: string }>(await request.get(`/api/tournaments/${t.id}/registration-link`), 'registration link');
   return { token, name };
+}
+
+// A draft tournament owned by `account` (signed in on `request`), with the
+// given walk-in players; started when asked. Returns its id and name.
+export async function tournamentOwnedBy(
+  request: APIRequestContext,
+  account: { email: string; password: string },
+  { players = [] as string[], start = false, judges = [] as string[] } = {},
+): Promise<{ id: string; name: string }> {
+  await ok(await request.post('/api/auth/login', { data: { email: account.email, password: account.password } }), 'login');
+  const { csrfToken } = await ok<{ csrfToken: string }>(await request.get('/api/auth/csrf'), 'csrf');
+  const headers = { 'x-csrf-token': csrfToken };
+  const name = `E2E Players Cup ${++seq}`;
+  const t = await ok<{ id: string }>(
+    await request.post('/api/tournaments', { headers, data: { name, format: 'modern', total_rounds: 3, top_cut: 0 } }),
+    'create tournament',
+  );
+  for (const guest_name of players) {
+    await ok(await request.post(`/api/tournaments/${t.id}/players`, { headers, data: { type: 'guest', guest_name } }), 'add player');
+  }
+  for (const user_id of judges) {
+    await ok(await request.post(`/api/tournaments/${t.id}/judges`, { headers, data: { user_id } }), 'assign judge');
+  }
+  if (start) await ok(await request.post(`/api/tournaments/${t.id}/start`, { headers, data: {} }), 'start');
+  return { id: t.id, name };
 }

@@ -9,6 +9,7 @@ describe('isSafeRedirect', () => {
   it.each([
     '/dashboard',
     '/tournaments/new',
+    '/t/0b6c3d7e-1111-4222-8333-944455556666/players',
     '/t/0b6c3d7e-1111-4222-8333-944455556666/r/3',
     '/t/0b6c3d7e-1111-4222-8333-944455556666/audit',
     `/register/${TOKEN}`,
@@ -30,6 +31,7 @@ describe('isSafeRedirect', () => {
     '/t/x/r/1/extra',
     '/login',
     '/tournaments/new/extra',
+    '/t/x/players/extra',
     '',
   ])('refuses %s', (path) => {
     expect(isSafeRedirect(path)).toBe(false);

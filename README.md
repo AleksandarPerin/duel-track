@@ -14,6 +14,7 @@ The product requirements are in [docs/PRD-mtg-tournament-manager.md](docs/PRD-mt
 
 - **Accounts and tournaments** — organizers create an account, sign in with email and create a tournament,
   with Swiss rounds and top cut suggested from the expected player count (MTR Appendix E).
+- **Players** — the organizer adds walk-in players by name (email optional) and removes one before the start.
 - **Sign-ups** — organizers share a sign-up link, players register through it, and the organizer approves or rejects each one.
 - **Running rounds** — start the tournament, Swiss pairings for each round with a round timer, results entry,
   close the round and pair the next.
@@ -26,7 +27,7 @@ The product requirements are in [docs/PRD-mtg-tournament-manager.md](docs/PRD-mt
 
 ### API only so far (no screens yet)
 
-Opening registration, adding players by hand, adding judges, CSV import of players, optional Google sign-in, standings pushed over
+Opening registration, dropping a player mid-event, adding judges, CSV import of players, optional Google sign-in, standings pushed over
 WebSockets, a printable pairings PDF, player profiles and head-to-head records, the tournament archive and
 analytics, and API tokens for external tools.
 
@@ -56,9 +57,9 @@ npm run seed:demo                     # demo organizer + a tournament with 8 pla
 npm run dev                           # API on :3000, client on :5173
 ```
 
-You can create an account and a tournament at http://localhost:5173/signup, but there is no screen
-for adding players yet, so `seed:demo` creates an organizer with a tournament of 8 players, ready to
-start; it prints the login to use. To start over, `npm run docker:reset` and migrate again.
+You can create an account at http://localhost:5173/signup, then a tournament and its players from the
+dashboard. For a quicker start, `seed:demo` creates an organizer with a tournament of 8 players, ready
+to start; it prints the login to use. To start over, `npm run docker:reset` and migrate again.
 
 ### Behind a reverse proxy
 
@@ -90,7 +91,7 @@ npm run build && npm test
   coverage drops below the floor set in each package's Vitest config. The floors only go up.
 - **End-to-end tests** (Playwright, `npm run test:e2e`) drive the production client build and the real API
   in Chromium at a 375px-wide touch screen, against their own database (`dueltrack_e2e_test`, emptied at
-  the start of each run). So far they cover creating an account and a tournament; each new screen adds its own. First run:
+  the start of each run). So far they cover creating an account and a tournament, and adding players; each new screen adds its own. First run:
   `npx playwright install --with-deps chromium` (`--with-deps` installs the system libraries Chromium needs on Linux).
 - **CI** ([.github/workflows/ci.yml](.github/workflows/ci.yml)) builds and runs the full suite with coverage,
   including the integration tests against Postgres and Redis service containers, then the end-to-end
