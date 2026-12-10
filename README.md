@@ -57,6 +57,17 @@ npm run dev                           # API on :3000, client on :5173
 The app has no sign-up or create-tournament screen yet, so `seed:demo` creates both; it prints the
 login to use at http://localhost:5173. To start over, `npm run docker:reset` and migrate again.
 
+### Behind a reverse proxy
+
+Rate limits are per client IP. By default the server trusts no proxy and uses the socket address,
+so behind nginx, Caddy or a load balancer every player would share one limit. Set `TRUST_PROXY`
+to the proxies allowed to set `X-Forwarded-For` — comma-separated IPs, CIDR ranges, or
+`loopback` / `linklocal` / `uniquelocal` — and list every hop (e.g. CDN and load balancer). Hop
+counts are not accepted: they let any client forge its IP. Every listed range is trusted as
+written; a single range that covers everyone (`0.0.0.0/0`) is refused, but several broad ones can
+still add up to everyone, so list only the proxies. In production the server logs a warning at
+start-up when `TRUST_PROXY` is unset.
+
 ## Testing
 
 ```bash
