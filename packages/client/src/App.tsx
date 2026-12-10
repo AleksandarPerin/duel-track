@@ -5,6 +5,7 @@ import type { LoginResponse } from './api/auth';
 import { LoginPage } from './pages/LoginPage';
 import { SignUpPage } from './pages/SignUpPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { CreateTournamentPage } from './pages/CreateTournamentPage';
 import { RoundPage } from './pages/RoundPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { TournamentRegistrationsPage } from './pages/TournamentRegistrationsPage';
@@ -20,6 +21,7 @@ export function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/tournaments/new" element={<CreateTournamentPage />} />
         <Route path="/t/:tournamentId/r/:roundNumber" element={<RoundPage />} />
         <Route path="/t/:tournamentId/registrations" element={<TournamentRegistrationsPage />} />
         <Route path="/t/:tournamentId/audit" element={<AuditLogPage />} />

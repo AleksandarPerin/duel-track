@@ -14,6 +14,13 @@ async function ok<T>(res: Awaited<ReturnType<APIRequestContext['get']>>, what: s
   return res.json() as Promise<T>;
 }
 
+// A fresh account (created through the API); sign in with it in the browser.
+export async function newAccount(request: APIRequestContext, name = 'E2E Organizer'): Promise<{ email: string; password: string; name: string }> {
+  const email = uniqueEmail('account');
+  await ok(await request.post('/api/auth/register', { data: { email, display_name: name, password: PASSWORD } }), 'register');
+  return { email, password: PASSWORD, name };
+}
+
 // A tournament in 'registration' status; returns its public sign-up token.
 export async function tournamentOpenForRegistration(request: APIRequestContext): Promise<{ token: string; name: string }> {
   const email = uniqueEmail('organizer');
