@@ -6,6 +6,7 @@ import { LoginPage } from './pages/LoginPage';
 import { SignUpPage } from './pages/SignUpPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { CreateTournamentPage } from './pages/CreateTournamentPage';
+import { PlayersPage } from './pages/PlayersPage';
 import { RoundPage } from './pages/RoundPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { TournamentRegistrationsPage } from './pages/TournamentRegistrationsPage';
@@ -23,6 +24,7 @@ export function App() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/tournaments/new" element={<CreateTournamentPage />} />
         <Route path="/t/:tournamentId/r/:roundNumber" element={<RoundPage />} />
+        <Route path="/t/:tournamentId/players" element={<PlayersPage />} />
         <Route path="/t/:tournamentId/registrations" element={<TournamentRegistrationsPage />} />
         <Route path="/t/:tournamentId/audit" element={<AuditLogPage />} />
         {/* Public — no auth required, reached via the organizer's shareable link,

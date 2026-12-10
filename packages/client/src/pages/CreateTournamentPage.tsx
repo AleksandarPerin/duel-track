@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import '../styles/layout.css';
 import './CreateTournamentPage.css';
 import type { RELLevel, TournamentFormat } from '@dueltrack/shared';
 import { AppHeader } from '../components/AppHeader';

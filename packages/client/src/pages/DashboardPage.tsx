@@ -124,6 +124,9 @@ function AssignmentRow({ assignment }: { assignment: TournamentAssignmentView })
               </>
             ) : (
               <>
+                <Link className="button" to={`/t/${tournament_id}/players`}>
+                  Players
+                </Link>
                 <button
                   ref={startButtonRef}
                   type="button"

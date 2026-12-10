@@ -1,0 +1,214 @@
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { MIN_PLAYERS, type Tournament, type TournamentPlayerView } from '@dueltrack/shared';
+import { AppHeader } from '../components/AppHeader';
+import { ApiError } from '../api/client';
+import { addGuestPlayer, getPlayers, getTournament, removePlayer } from '../api/tournaments';
+import { getSessionUserId } from '../api/sessionUser';
+import { PLAYER_NAME_MAX, playerCountLine, playerListAccess, playersErrorMessage } from './managePlayers';
+import '../styles/layout.css';
+import './PlayersPage.css';
+
+// As a TO, I add walk-in players one after another (name, optional email)
+// and remove one who leaves before the start. Judges see the list read-only
+// (the server would refuse their changes anyway); after the start it is
+// read-only for everyone (dropping mid-event is a separate action).
+export function PlayersPage() {
+  const { tournamentId = '' } = useParams();
+  const [tournament, setTournament] = useState<Tournament | null>(null);
+  const [players, setPlayers] = useState<TournamentPlayerView[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState('');
+  const nameRef = useRef<HTMLInputElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  // Set when an add or remove found the list locked: the control that had
+  // focus is gone, so the reason takes focus instead.
+  const noteRef = useRef<HTMLParagraphElement>(null);
+  const [focusNote, setFocusNote] = useState(false);
+
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
+
+  const refresh = useCallback(async () => {
+    const [t, list] = await Promise.all([getTournament(tournamentId), getPlayers(tournamentId)]);
+    setTournament(t);
+    setPlayers(list);
+  }, [tournamentId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    // A 401 is handled by apiRequest (sign in, then back here).
+    Promise.all([getTournament(tournamentId), getPlayers(tournamentId)])
+      .then(([t, list]) => {
+        if (cancelled) return;
+        setTournament(t);
+        setPlayers(list);
+      })
+      .catch((err) => {
+        if (!cancelled && !(err instanceof ApiError && err.status === 401)) setLoadError(playersErrorMessage(err));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tournamentId]);
+
+  // The server may have moved on (started, player removed elsewhere):
+  // reload so the page shows what is true now. A failed reload keeps the
+  // current list; the error message already says what went wrong.
+  async function afterError(err: unknown) {
+    if (err instanceof ApiError && (err.code === 'TOURNAMENT_NOT_EDITABLE' || err.code === 'PLAYER_NOT_FOUND')) {
+      const refreshed = await refresh().then(() => true, () => false);
+      // Started meanwhile: the refreshed page says so in place of the form,
+      // so an alert repeating it would only be noise.
+      if (refreshed && err.code === 'TOURNAMENT_NOT_EDITABLE') {
+        setFocusNote(true);
+        return;
+      }
+    }
+    setError(playersErrorMessage(err));
+  }
+
+  async function handleAdd(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setStatus('');
+    setBusy(true);
+    // On slow wifi the TO may type the next name before this one is saved:
+    // only clear the fields if they still hold what was sent.
+    const sentName = name;
+    const sentEmail = email;
+    try {
+      const added = await addGuestPlayer(tournamentId, sentName, sentEmail.trim() || undefined);
+      setPlayers((list) => [...(list ?? []), added].sort((a, b) => a.sort_seed - b.sort_seed));
+      setName((current) => (current === sentName ? '' : current));
+      setEmail((current) => (current === sentEmail ? '' : current));
+      setStatus(`Added ${added.display_name}.`);
+      nameRef.current?.focus();
+    } catch (err) {
+      await afterError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRemove(player: TournamentPlayerView) {
+    setError(null);
+    setStatus('');
+    setBusy(true);
+    try {
+      await removePlayer(tournamentId, player.id);
+      setPlayers((list) => (list ?? []).filter((p) => p.id !== player.id));
+      setStatus(`Removed ${player.display_name}.`);
+      // The Remove button that had focus is gone; carry on from the form.
+      nameRef.current?.focus();
+    } catch (err) {
+      await afterError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const access = tournament ? playerListAccess(tournament, getSessionUserId()) : { editable: false, note: null };
+  const editable = access.editable;
+  useEffect(() => {
+    if (focusNote && access.note) {
+      noteRef.current?.focus();
+      setFocusNote(false);
+    }
+  }, [focusNote, access.note]);
+
+  return (
+    <>
+      <AppHeader />
+      <main className="page">
+        <p>
+          <Link to="/dashboard">← Your tournaments</Link>
+        </p>
+        <h1>Players</h1>
+        {loadError && <p role="alert">{loadError}</p>}
+        {!loadError && (!tournament || !players) && <p>Loading players…</p>}
+        {tournament && players && (
+          <>
+            <p className="players-page__tournament">{tournament.name}</p>
+            <p>
+              {playerCountLine(players.length)}
+              {editable && players.length >= MIN_PLAYERS && (
+                <>
+                  {' '}
+                  <Link to="/dashboard">Start it from your dashboard</Link>
+                </>
+              )}
+            </p>
+
+            {editable ? (
+              <form onSubmit={handleAdd} className="form-card players-page__add">
+                <label htmlFor="p-name">Player name</label>
+                <input
+                  id="p-name"
+                  ref={nameRef}
+                  autoComplete="off"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  maxLength={PLAYER_NAME_MAX}
+                  required
+                />
+                <label htmlFor="p-email">Email (optional)</label>
+                <input
+                  id="p-email"
+                  type="email"
+                  autoComplete="off"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  maxLength={255}
+                />
+                <button type="submit" className="button button--primary" disabled={busy}>
+                  Add player
+                </button>
+              </form>
+            ) : (
+              <p className="players-page__locked" ref={noteRef} tabIndex={-1}>
+                {access.note}
+              </p>
+            )}
+
+            {error && (
+              <p role="alert" ref={errorRef} tabIndex={-1}>
+                {error}
+              </p>
+            )}
+            <p role="status" className={status ? 'players-page__status' : 'visually-hidden'}>
+              {status}
+            </p>
+
+            {players.length > 0 && (
+              <ol className="player-list" aria-label="Players in seed order">
+                {players.map((p) => (
+                  <li key={p.id} className="player-list__item">
+                    <span className="player-list__seed">{p.sort_seed}</span>
+                    <span className="player-list__name">{p.display_name}</span>
+                    {editable && (
+                      <button
+                        type="button"
+                        className="player-list__remove"
+                        disabled={busy}
+                        aria-label={`Remove ${p.display_name}`}
+                        onClick={() => handleRemove(p)}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </>
+        )}
+      </main>
+    </>
+  );
+}
