@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import '../styles/layout.css';
 import type { TournamentAssignmentView } from '@dueltrack/shared';
 import { getMyAssignments } from '../api/profile';
 import { startTournament } from '../api/pairings';
@@ -171,7 +172,12 @@ export function DashboardPage() {
     <>
       <AppHeader />
       <main className="page">
-        <h1>Your Tournaments</h1>
+        <div className="page-title-row">
+          <h1>Your Tournaments</h1>
+          <Link className="button button--primary" to="/tournaments/new">
+            Create a tournament
+          </Link>
+        </div>
         {error && <p role="alert">{error}</p>}
         {!error && !assignments && <p>Loading your tournaments…</p>}
         {assignments && assignments.length === 0 && (
