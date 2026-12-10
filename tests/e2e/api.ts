@@ -50,7 +50,7 @@ export async function tournamentOpenForRegistration(request: APIRequestContext):
 export async function tournamentOwnedBy(
   request: APIRequestContext,
   account: { email: string; password: string },
-  { players = [] as string[], start = false, judges = [] as string[] } = {},
+  { players = [] as string[], start = false, judges = [] as string[], openRegistration = false } = {},
 ): Promise<{ id: string; name: string }> {
   await ok(await request.post('/api/auth/login', { data: { email: account.email, password: account.password } }), 'login');
   const { csrfToken } = await ok<{ csrfToken: string }>(await request.get('/api/auth/csrf'), 'csrf');
@@ -65,6 +65,9 @@ export async function tournamentOwnedBy(
   }
   for (const user_id of judges) {
     await ok(await request.post(`/api/tournaments/${t.id}/judges`, { headers, data: { user_id } }), 'assign judge');
+  }
+  if (openRegistration) {
+    await ok(await request.post(`/api/tournaments/${t.id}/registration/open`, { headers, data: {} }), 'open registration');
   }
   if (start) await ok(await request.post(`/api/tournaments/${t.id}/start`, { headers, data: {} }), 'start');
   return { id: t.id, name };

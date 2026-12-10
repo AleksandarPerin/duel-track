@@ -33,3 +33,7 @@ export function addGuestPlayer(tournamentId: string, name: string, email?: strin
 export function removePlayer(tournamentId: string, playerId: string): Promise<void> {
   return apiRequest<void>(`/tournaments/${tournamentId}/players/${playerId}`, { method: 'DELETE' });
 }
+
+export function openRegistration(tournamentId: string): Promise<Tournament> {
+  return apiRequest<Tournament>(`/tournaments/${tournamentId}/registration/open`, { method: 'POST' });
+}
