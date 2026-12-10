@@ -81,3 +81,7 @@ hive-mind-prompt-*.txt
 memory/
 # Agentic QE runtime data
 .agentic-qe/
+
+# Playwright output
+test-results/
+playwright-report/

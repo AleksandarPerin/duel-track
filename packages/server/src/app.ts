@@ -39,7 +39,9 @@ export async function buildApp() {
   if (!process.env.JWT_REFRESH_SECRET) throw new Error('JWT_REFRESH_SECRET environment variable is required');
 
   const app = Fastify({
-    logger: { level: process.env.NODE_ENV === 'test' ? 'silent' : 'info' },
+    // LOG_LEVEL overrides the default (e.g. the e2e server logs warnings and
+    // errors so a CI failure shows the server side too).
+    logger: { level: process.env.LOG_LEVEL ?? (process.env.NODE_ENV === 'test' ? 'silent' : 'info') },
     // request.ip (the rate-limit key) comes from X-Forwarded-For only when the
     // peer is a proxy listed in TRUST_PROXY; unset trusts none.
     trustProxy: resolveTrustProxy(process.env),

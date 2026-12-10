@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AuthContext } from './hooks/useAuth';
 import type { LoginResponse } from './api/auth';
 import { LoginPage } from './pages/LoginPage';
+import { SignUpPage } from './pages/SignUpPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { RoundPage } from './pages/RoundPage';
 import { RegisterPage } from './pages/RegisterPage';
@@ -17,6 +18,7 @@ export function App() {
     <AuthContext.Provider value={{ user, setUser }}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignUpPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/t/:tournamentId/r/:roundNumber" element={<RoundPage />} />
         <Route path="/t/:tournamentId/registrations" element={<TournamentRegistrationsPage />} />

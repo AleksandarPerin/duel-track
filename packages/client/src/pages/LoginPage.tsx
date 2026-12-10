@@ -1,26 +1,10 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { LeftBehindNotice } from '../components/AppHeader';
-import { clearPendingLogout, completePendingLogout, login } from '../api/auth';
 import { ApiError } from '../api/client';
+import { signIn } from '../api/signIn';
 import { useAuth } from '../hooks/useAuth';
-import { setSessionUserId } from '../api/sessionUser';
-import { resumeAuthRequired } from '../offline/syncQueue';
-
-const ROUND_PATH_RE = /^\/t\/[^/]+\/r\/\d+$/;
-const AUDIT_PATH_RE = /^\/t\/[^/]+\/audit$/;
-// Registration links carry a ?signedIn=1 query string back from LoginPage —
-// anchoring the path to exactly /register/<64-hex-token> before the '?' means
-// that suffix can't be abused for an open redirect (a query string can't
-// change the origin a relative path resolves against).
-const REGISTER_PATH_RE = /^\/register\/[0-9a-f]{64}(\?.*)?$/i;
-
-// Only follow ?redirect= back to a round page, an activity log, a
-// registration link, or the dashboard — never an arbitrary path, so a
-// crafted link can't use this as an open redirect.
-function isSafeRedirect(path: string): boolean {
-  return path === '/dashboard' || ROUND_PATH_RE.test(path) || AUDIT_PATH_RE.test(path) || REGISTER_PATH_RE.test(path);
-}
+import { isSafeRedirect, redirectQuery } from '../safeRedirect';
 
 export function LoginPage() {
   const { setUser } = useAuth();
@@ -45,27 +29,11 @@ export function LoginPage() {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
-    // Nobody counts as signed in while this runs: B's cookies land as soon
-    // as the login response arrives, before setSessionUserId(B) below, and
-    // a flush still sending as the previous user (another tab) must not
-    // send in that gap. A failed sign-in just leaves nobody signed in.
-    setSessionUserId(null);
     try {
-      // The previous user's sign-out may not have reached the server (see
-      // logoutDuringNavigation) — revoke their refresh token before this
-      // sign-in replaces their cookie.
-      await completePendingLogout();
-      const user = await login(email, password);
-      clearPendingLogout();
+      const user = await signIn(email, password);
       setUser(user);
-      setSessionUserId(user.id, user.display_name);
-      // This user's results parked while signed out (a 401 mid-entry or
-      // mid-sync) can go now — not awaited, so sign-in isn't held up by the
-      // sync. Any future sign-in path (e.g. Google OAuth landing back in the
-      // client) needs these same two calls.
-      void resumeAuthRequired(user.id);
       const redirect = searchParams.get('redirect');
-      navigate(redirect && isSafeRedirect(redirect) ? redirect : '/dashboard', { replace: true });
+      navigate(isSafeRedirect(redirect) ? redirect : '/dashboard', { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.code : 'LOGIN_FAILED');
     } finally {
@@ -110,6 +78,9 @@ export function LoginPage() {
             {submitting ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
+        <p className="auth-card__footnote auth-card__switch">
+          No account yet? <Link to={`/signup${redirectQuery(searchParams.get('redirect'))}`}>Create an account</Link>
+        </p>
       </div>
     </main>
   );

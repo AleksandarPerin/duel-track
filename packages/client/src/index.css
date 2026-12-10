@@ -142,9 +142,21 @@ a {
   margin-bottom: 0;
 }
 
+/* "New organizer? Create an account" / "Already have an account? Sign in". */
+.auth-card__switch {
+  margin-top: var(--space-3);
+}
+
 form {
   display: flex;
   flex-direction: column;
+}
+
+/* Sits between a label and its input; the input keeps its own spacing. */
+.field-hint {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  margin: 0 0 var(--space-1);
 }
 
 label {

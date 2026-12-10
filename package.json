@@ -13,9 +13,11 @@
     "seed:demo": "npm run seed:demo -w @dueltrack/server",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
-    "docker:reset": "docker compose down -v && docker compose up -d"
+    "docker:reset": "docker compose down -v && docker compose up -d",
+    "test:e2e": "tsc -p tests/e2e/tsconfig.json && playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@vitest/coverage-v8": "^4.1.9",
     "concurrently": "^8.2.2",
     "typescript": "^5.4.5"

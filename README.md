@@ -12,7 +12,7 @@ The product requirements are in [docs/PRD-mtg-tournament-manager.md](docs/PRD-mt
 
 ### In the app
 
-- **Sign-ups** — email login; organizers share a sign-up link, players register through it, and the organizer approves or rejects each one.
+- **Accounts and sign-ups** — organizers create an account and sign in with email; they share a sign-up link, players register through it, and the organizer approves or rejects each one.
 - **Running rounds** — start the tournament, Swiss pairings for each round with a round timer, results entry,
   close the round and pair the next.
 - **Results and standings** — entered by the organizer or the tournament's judges, including draws, intentional
@@ -24,7 +24,7 @@ The product requirements are in [docs/PRD-mtg-tournament-manager.md](docs/PRD-mt
 
 ### API only so far (no screens yet)
 
-Creating accounts, creating tournaments, adding judges, CSV import of players, optional Google sign-in, standings pushed over
+Creating tournaments, adding judges, CSV import of players, optional Google sign-in, standings pushed over
 WebSockets, a printable pairings PDF, player profiles and head-to-head records, the tournament archive and
 analytics, and API tokens for external tools.
 
@@ -54,8 +54,8 @@ npm run seed:demo                     # demo organizer + a tournament with 8 pla
 npm run dev                           # API on :3000, client on :5173
 ```
 
-The app has no sign-up or create-tournament screen yet, so `seed:demo` creates both; it prints the
-login to use at http://localhost:5173. To start over, `npm run docker:reset` and migrate again.
+You can create an account at http://localhost:5173/signup, but there is no create-tournament screen
+yet, so `seed:demo` creates an organizer with a tournament; it prints the login to use. To start over, `npm run docker:reset` and migrate again.
 
 ### Behind a reverse proxy
 
@@ -85,10 +85,13 @@ npm run build && npm test
 - **Mutation testing** was used to find assertions that passed regardless of the code under test.
 - **Coverage floors** — `npm run test:coverage` measures every source file, tested or not, and fails if
   coverage drops below the floor set in each package's Vitest config. The floors only go up.
+- **End-to-end tests** (Playwright, `npm run test:e2e`) drive the production client build and the real API
+  in Chromium at a 375px-wide touch screen, against their own database (`dueltrack_e2e_test`, emptied at
+  the start of each run). So far they cover creating an account; each new screen adds its own. First run:
+  `npx playwright install --with-deps chromium` (`--with-deps` installs the system libraries Chromium needs on Linux).
 - **CI** ([.github/workflows/ci.yml](.github/workflows/ci.yml)) builds and runs the full suite with coverage,
-  including the integration tests against Postgres and Redis service containers, on every push.
-
-Next up: committed Playwright tests at a 375px mobile viewport.
+  including the integration tests against Postgres and Redis service containers, then the end-to-end
+  tests, on every push.
 
 ## How this was built: AI agents with quality gates
 

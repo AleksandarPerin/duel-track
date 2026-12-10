@@ -9,7 +9,7 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       exclude: ['src/**/*.test.ts', 'src/index.ts', 'src/demo/seed-demo.cli.ts'],
-      thresholds: { statements: 50, branches: 42, functions: 50, lines: 52 },
+      thresholds: { statements: 51, branches: 42, functions: 50, lines: 53 },
     },
     projects: [
       {
