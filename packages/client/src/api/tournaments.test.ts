@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addGuestPlayer, createTournament, getPlayers, getTournament, removePlayer } from './tournaments';
+import { addGuestPlayer, createTournament, getPlayers, getTournament, openRegistration, removePlayer } from './tournaments';
 
 // The requests these send must match the server's routes and strict schemas
 // (tournament.routes.ts, AddPlayerSchema, CreateTournamentSchema); the
@@ -52,6 +52,13 @@ describe('tournament API calls', () => {
       method: 'POST',
       body: { name: 'Cup', format: 'modern', rel_level: 'regular', total_rounds: 5, top_cut: 8 },
     });
+  });
+
+  it('opens sign-ups with a POST and the CSRF token', async () => {
+    await openRegistration(T);
+    const req = call(`/api/tournaments/${T}/registration/open`);
+    expect(req.method).toBe('POST');
+    expect(req.headers).toMatchObject({ 'x-csrf-token': 'tok' });
   });
 
   it('reads a tournament and its players with GET', async () => {

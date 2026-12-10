@@ -1,9 +1,9 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { MIN_PLAYERS, type Tournament, type TournamentPlayerView } from '@dueltrack/shared';
 import { AppHeader } from '../components/AppHeader';
 import { ApiError } from '../api/client';
-import { addGuestPlayer, getPlayers, getTournament, removePlayer } from '../api/tournaments';
+import { addGuestPlayer, getPlayers, getTournament, openRegistration, removePlayer } from '../api/tournaments';
 import { getSessionUserId } from '../api/sessionUser';
 import { PLAYER_NAME_MAX, playerCountLine, playerListAccess, playersErrorMessage } from './managePlayers';
 import '../styles/layout.css';
@@ -15,6 +15,7 @@ import './PlayersPage.css';
 // read-only for everyone (dropping mid-event is a separate action).
 export function PlayersPage() {
   const { tournamentId = '' } = useParams();
+  const navigate = useNavigate();
   const [tournament, setTournament] = useState<Tournament | null>(null);
   const [players, setPlayers] = useState<TournamentPlayerView[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -25,10 +26,10 @@ export function PlayersPage() {
   const [status, setStatus] = useState('');
   const nameRef = useRef<HTMLInputElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
-  // Set when an add or remove found the list locked: the control that had
-  // focus is gone, so the reason takes focus instead.
+  // Set when an add or remove found the list locked (started elsewhere):
+  // the control that had focus is gone, so the reason takes focus instead.
   const noteRef = useRef<HTMLParagraphElement>(null);
-  const [focusNote, setFocusNote] = useState(false);
+  const [focusReplacement, setFocusReplacement] = useState(false);
 
   useEffect(() => {
     if (error) errorRef.current?.focus();
@@ -66,7 +67,7 @@ export function PlayersPage() {
       // Started meanwhile: the refreshed page says so in place of the form,
       // so an alert repeating it would only be noise.
       if (refreshed && err.code === 'TOURNAMENT_NOT_EDITABLE') {
-        setFocusNote(true);
+        setFocusReplacement(true);
         return;
       }
     }
@@ -116,11 +117,32 @@ export function PlayersPage() {
   const access = tournament ? playerListAccess(tournament, getSessionUserId()) : { editable: false, note: null };
   const editable = access.editable;
   useEffect(() => {
-    if (focusNote && access.note) {
-      noteRef.current?.focus();
-      setFocusNote(false);
+    if (!focusReplacement) return;
+    noteRef.current?.focus();
+    setFocusReplacement(false);
+  }, [focusReplacement, tournament]);
+
+  async function handleOpenSignups() {
+    setError(null);
+    setStatus('');
+    setBusy(true);
+    try {
+      await openRegistration(tournamentId);
+      navigate(`/t/${tournamentId}/registrations`);
+    } catch (err) {
+      // Already opened on another device: the TO's goal is met, so go on
+      // to the link rather than report an error.
+      if (err instanceof ApiError && err.code === 'TOURNAMENT_NOT_EDITABLE') {
+        const now = await getTournament(tournamentId).catch(() => null);
+        if (now?.status === 'registration') {
+          navigate(`/t/${tournamentId}/registrations`);
+          return;
+        }
+      }
+      await afterError(err);
+      setBusy(false);
     }
-  }, [focusNote, access.note]);
+  }
 
   return (
     <>
@@ -144,6 +166,26 @@ export function PlayersPage() {
                 </>
               )}
             </p>
+
+            {editable && tournament.status === 'draft' && (
+              <section className="players-page__signups" aria-labelledby="signups-heading">
+                <h2 id="signups-heading">Sign-ups</h2>
+                <p>
+                  Let players sign up themselves with a link you share; you approve each one. Sign-ups stay open
+                  until you start the tournament.
+                </p>
+                <button type="button" className="button" disabled={busy} onClick={handleOpenSignups}>
+                  Open sign-ups
+                </button>
+              </section>
+            )}
+            {editable && tournament.status === 'registration' && (
+              <p>
+                <Link to={`/t/${tournamentId}/registrations`}>
+                  Sign-up link and requests
+                </Link>
+              </p>
+            )}
 
             {editable ? (
               <form onSubmit={handleAdd} className="form-card players-page__add">

@@ -42,7 +42,7 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
       exclude: ['src/**/*.test.{ts,tsx}', 'src/main.tsx'],
-      thresholds: { statements: 32, branches: 30, functions: 27, lines: 31 },
+      thresholds: { statements: 32, branches: 30, functions: 29, lines: 31 },
     },
   },
   server: {

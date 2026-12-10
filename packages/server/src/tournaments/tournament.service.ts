@@ -97,14 +97,22 @@ export async function openRegistration(
     throw new AppError('TOURNAMENT_NOT_EDITABLE', 'Registration can only be opened from draft status');
   }
 
+  // The status check above can be stale: a start from another device may
+  // commit in between. Re-checking in the UPDATE itself means a started
+  // tournament is never flipped back to 'registration' (it waits for the
+  // start's row lock, then sees 'in_progress' and matches nothing).
   const { rows } = await pool.query<Tournament>(
-    `UPDATE tournaments SET status = 'registration' WHERE id = $1
+    `UPDATE tournaments SET status = 'registration' WHERE id = $1 AND status = 'draft'
      RETURNING id, organizer_id, name, format, rel_level, venue, scheduled_at,
                status, total_rounds, current_round, top_cut, created_at`,
     [id],
   );
   const updated = rows[0];
-  if (!updated) throw new AppError('TOURNAMENT_NOT_FOUND', 'Tournament was deleted concurrently');
+  if (!updated) {
+    const { rows: still } = await pool.query('SELECT 1 FROM tournaments WHERE id = $1', [id]);
+    if (still.length === 0) throw new AppError('TOURNAMENT_NOT_FOUND', 'Tournament was deleted concurrently');
+    throw new AppError('TOURNAMENT_NOT_EDITABLE', 'Registration can only be opened from draft status');
+  }
   return updated;
 }
 
