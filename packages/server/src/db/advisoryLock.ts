@@ -9,8 +9,10 @@ import type { PoolClient } from 'pg';
 // tournament. Lock order, everywhere: this advisory lock first, then the
 // tournaments row, then tournament_players rows. assignJudge's
 // tournament_judges insert takes a key-share lock on the tournaments row while
-// holding this lock, and reorderSeeds/pairing/drop lock the tournaments row
-// and then player rows, so taking this lock after either row lock can
+// holding this lock, and pairing, drop and every player-list change (through
+// lockEditableTournament: add, remove, reorder seeds, CSV import, approving a
+// registration) lock the tournaments row and then player rows, so taking
+// this lock after either row lock can
 // deadlock. (decideRegistration locks its tournament_registrations row before
 // this lock; that is safe only because nothing holding this lock waits on a
 // registration row — keep it that way.) Must be called inside an existing

@@ -1,10 +1,33 @@
 import { pool } from '../db/pool';
 import { AppError } from '../errors/AppError';
 import { assertUserIsNotJudge } from '../judges/judgePlayerConflict';
+import type { PoolClient } from 'pg';
 import type { Tournament, TournamentPlayerView } from '@dueltrack/shared';
 import type { CreateTournamentInput } from './tournament.schemas';
 
 export const EDITABLE_STATUSES = new Set(['draft', 'registration']);
+
+// Every change to the player list calls this inside its transaction before
+// touching tournament_players. It takes the tournament row lock that
+// startTournament also holds, then re-checks the status under it: the status
+// read before the transaction can be stale, because a start on another device
+// may have committed in between. Without the re-check a change would land in
+// a tournament whose round 1 is already paired (a walk-in skipping round 1, a
+// paired player deleted, seeds rewritten).
+export async function lockEditableTournament(
+  client: PoolClient,
+  tournamentId: string,
+  whatChanges: string,
+): Promise<void> {
+  const { rows } = await client.query<{ status: string }>(
+    'SELECT status FROM tournaments WHERE id = $1 FOR UPDATE',
+    [tournamentId],
+  );
+  if (!rows[0]) throw new AppError('TOURNAMENT_NOT_FOUND', 'Tournament not found');
+  if (!EDITABLE_STATUSES.has(rows[0].status)) {
+    throw new AppError('TOURNAMENT_NOT_EDITABLE', `Cannot ${whatChanges} after tournament starts`);
+  }
+}
 
 // ── Tournament CRUD ────────────────────────────────────────────────────────
 
@@ -154,7 +177,7 @@ async function addPlayerInTransaction(
     await client.query('BEGIN');
     // Before the tournament row lock — see assertUserIsNotJudge.
     if ('user_id' in fields) await assertUserIsNotJudge(client, tournamentId, fields.user_id);
-    await client.query('SELECT id FROM tournaments WHERE id = $1 FOR UPDATE', [tournamentId]);
+    await lockEditableTournament(client, tournamentId, 'add players');
 
     const { rows: seedRows } = await client.query<{ next_seed: string }>(
       `SELECT COALESCE(MAX(sort_seed), 0) + 1 AS next_seed
@@ -260,15 +283,28 @@ export async function removePlayer(
     throw new AppError('TOURNAMENT_NOT_EDITABLE', 'Cannot remove players after tournament starts');
   }
 
-  // Returns the name as it was at deletion, for the audit entry — the row is
-  // gone afterwards, so the log can't look it up later.
-  const { rows } = await pool.query<{ display_name: string | null }>(
-    `DELETE FROM tournament_players tp WHERE tp.id = $1 AND tp.tournament_id = $2
-     RETURNING COALESCE((SELECT u.display_name FROM users u WHERE u.id = tp.user_id), tp.guest_name) AS display_name`,
-    [playerId, tournamentId],
-  );
-  if (!rows[0]) throw new AppError('PLAYER_NOT_FOUND', 'Player not found in this tournament');
-  return rows[0];
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await lockEditableTournament(client, tournamentId, 'remove players');
+    // Returns the name as it was at deletion, for the audit entry — the row is
+    // gone afterwards, so the log can't look it up later.
+    const { rows } = await client.query<{ display_name: string | null }>(
+      `DELETE FROM tournament_players tp WHERE tp.id = $1 AND tp.tournament_id = $2
+       RETURNING COALESCE((SELECT u.display_name FROM users u WHERE u.id = tp.user_id), tp.guest_name) AS display_name`,
+      [playerId, tournamentId],
+    );
+    if (!rows[0]) throw new AppError('PLAYER_NOT_FOUND', 'Player not found in this tournament');
+    await client.query('COMMIT');
+    return rows[0];
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (e) {
+      console.error('ROLLBACK failed in removePlayer', e);
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 export async function reorderSeeds(
@@ -293,8 +329,7 @@ export async function reorderSeeds(
   let originalError: unknown = null;
   try {
     await client.query('BEGIN');
-    // Lock the tournament row to serialize against concurrent player additions
-    await client.query('SELECT id FROM tournaments WHERE id = $1 FOR UPDATE', [tournamentId]);
+    await lockEditableTournament(client, tournamentId, 'reorder seeds');
 
     // Load all current player IDs; provided list must be an exact cover
     const { rows: currentRows } = await client.query<{ id: string }>(
