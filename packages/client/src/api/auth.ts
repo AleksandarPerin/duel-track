@@ -19,6 +19,16 @@ export function login(email: string, password: string): Promise<LoginResponse> {
   });
 }
 
+// Creates the account only; the server starts no session (see
+// register.int.test.ts), so the caller signs in next.
+export function register(email: string, displayName: string, password: string): Promise<LoginResponse> {
+  return apiRequest<LoginResponse>('/auth/register', {
+    method: 'POST',
+    body: { email, display_name: displayName, password },
+    skipAuthRedirect: true,
+  });
+}
+
 export function logout(): Promise<void> {
   return apiRequest<void>('/auth/logout', { method: 'POST' });
 }
