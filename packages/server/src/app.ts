@@ -22,6 +22,7 @@ import wsRoutes from './ws/ws.routes';
 import { closeBroadcaster } from './ws/broadcaster';
 import apiTokensRoutes from './api-tokens/api-tokens.routes';
 import externalRoutes from './external/external.routes';
+import { resolveTrustProxy, trustProxyWarning } from './config/trustProxy';
 
 async function checkWithTimeout(p: Promise<unknown>, ms: number): Promise<boolean> {
   const timeout = new Promise<false>((resolve) => setTimeout(() => resolve(false), ms));
@@ -39,10 +40,13 @@ export async function buildApp() {
 
   const app = Fastify({
     logger: { level: process.env.NODE_ENV === 'test' ? 'silent' : 'info' },
-    // Trust N upstream proxy hops so request.ip reflects the real client IP for rate limiting.
-    // Default 1 for a single LB; set TRUST_PROXY_HOPS=0 to disable in local dev.
-    trustProxy: Number(process.env.TRUST_PROXY_HOPS ?? 1),
+    // request.ip (the rate-limit key) comes from X-Forwarded-For only when the
+    // peer is a proxy listed in TRUST_PROXY; unset trusts none.
+    trustProxy: resolveTrustProxy(process.env),
   });
+
+  const proxyWarning = trustProxyWarning(process.env);
+  if (proxyWarning) app.log.warn(proxyWarning);
 
   // Wire pool errors through the structured Fastify logger
   setPoolLogger((msg, err) => app.log.error({ err }, msg));

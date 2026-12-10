@@ -11,7 +11,6 @@ export const TEST_ENV: Record<string, string> = {
   JWT_SECRET: 'integration-test-access-secret-not-for-production',
   JWT_REFRESH_SECRET: 'integration-test-refresh-secret-not-for-production',
   CORS_ORIGIN: 'http://localhost:5173',
-  TRUST_PROXY_HOPS: '0',
   // Each test signs up several users (2 auth calls each); a test that needs
   // the real limit sets its own.
   AUTH_RATE_LIMIT_MAX: '1000',
