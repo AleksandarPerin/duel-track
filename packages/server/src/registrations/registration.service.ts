@@ -1,7 +1,7 @@
 import { pool } from '../db/pool';
 import { AppError } from '../errors/AppError';
 import { assertUserIsNotJudge } from '../judges/judgePlayerConflict';
-import { EDITABLE_STATUSES } from '../tournaments/tournament.service';
+import { lockEditableTournament } from '../tournaments/tournament.service';
 import type { TournamentRegistrationView, RegistrationStatus, PublicTournamentInfo } from '@dueltrack/shared';
 
 const REGISTRATION_COLUMNS = `
@@ -246,14 +246,7 @@ export async function decideRegistration(
       if (registration.user_id) {
         await assertUserIsNotJudge(client, tournamentId, registration.user_id);
       }
-      const { rows: tRows } = await client.query<{ status: string }>(
-        'SELECT status FROM tournaments WHERE id = $1 FOR UPDATE',
-        [tournamentId],
-      );
-      const tournament = tRows[0];
-      if (!tournament || !EDITABLE_STATUSES.has(tournament.status)) {
-        throw new AppError('TOURNAMENT_NOT_EDITABLE', 'Cannot add players after tournament starts');
-      }
+      await lockEditableTournament(client, tournamentId, 'add players');
 
       const { rows: seedRows } = await client.query<{ next_seed: string }>(
         `SELECT COALESCE(MAX(sort_seed), 0) + 1 AS next_seed

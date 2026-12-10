@@ -1,6 +1,6 @@
 import { pool } from '../db/pool';
 import { AppError } from '../errors/AppError';
-import { EDITABLE_STATUSES, getTournament } from './tournament.service';
+import { EDITABLE_STATUSES, getTournament, lockEditableTournament } from './tournament.service';
 
 const MAX_CSV_PLAYERS = 512;
 
@@ -151,7 +151,7 @@ export async function importPlayersFromCsv(
   let originalError: unknown = null;
   try {
     await client.query('BEGIN');
-    await client.query('SELECT id FROM tournaments WHERE id = $1 FOR UPDATE', [tournamentId]);
+    await lockEditableTournament(client, tournamentId, 'import players');
 
     // Names already in the tournament are skipped like in-file duplicates, so
     // importing the same file twice adds nobody new. Read under the
