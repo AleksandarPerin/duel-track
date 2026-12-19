@@ -158,3 +158,45 @@ export async function selfRegister(organizer: Session, tournamentId: string, use
   if (!reg) throw new Error('self-register: registration not found in the organizer list');
   return reg;
 }
+
+// Deterministic interleaving: hold the tournament row the way
+// startTournament does (SELECT ... FOR UPDATE), let the change pass its
+// early status check and reach the lock (or finish, if it takes none),
+// then commit the start and let the change continue.
+export async function duringStart(
+  tournamentId: string,
+  change: () => Promise<LightMyRequestResponse>,
+): Promise<LightMyRequestResponse> {
+  const starter = await pool.connect();
+  let failed = false;
+  try {
+    await starter.query('BEGIN');
+    await starter.query('SELECT id FROM tournaments WHERE id = $1 FOR UPDATE', [tournamentId]);
+    const starterPid = (await starter.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+    let settled = false;
+    const pending = change().finally(() => { settled = true; });
+    pending.catch(() => {}); // awaited below; don't let an early throw leave it unhandled
+    const deadline = Date.now() + 5000;
+    for (;;) {
+      if (settled) break;
+      const { rows } = await pool.query<{ n: string }>(
+        'SELECT count(*) AS n FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))',
+        [starterPid],
+      );
+      if (Number(rows[0]!.n) > 0) break; // the change is waiting for the start
+      if (Date.now() > deadline) throw new Error('the change neither finished nor waited on a lock');
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    await starter.query(`UPDATE tournaments SET status = 'in_progress', current_round = 1 WHERE id = $1`, [tournamentId]);
+    await starter.query('COMMIT');
+    return await pending;
+  } catch (err) {
+    // Never hand a connection back to the pool mid-transaction holding the
+    // row lock, or one failure turns into hangs in the tests after it.
+    failed = true;
+    await starter.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    starter.release(failed); // a failed starter is destroyed, not pooled
+  }
+}

@@ -37,3 +37,14 @@ export function removePlayer(tournamentId: string, playerId: string): Promise<vo
 export function openRegistration(tournamentId: string): Promise<Tournament> {
   return apiRequest<Tournament>(`/tournaments/${tournamentId}/registration/open`, { method: 'POST' });
 }
+
+// Before the start only (the server answers 409 TOURNAMENT_NOT_EDITABLE after).
+export function updateRounds(
+  tournamentId: string,
+  input: { total_rounds: number; top_cut: 0 | 2 | 4 | 8 },
+): Promise<Tournament> {
+  return apiRequest<Tournament>(`/tournaments/${tournamentId}`, {
+    method: 'PATCH',
+    body: { total_rounds: input.total_rounds, top_cut: input.top_cut },
+  });
+}

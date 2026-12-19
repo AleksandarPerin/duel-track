@@ -26,6 +26,8 @@ const SETTING_LABELS: Record<string, string> = {
   name: 'name',
   venue: 'venue',
   scheduled_at: 'start time',
+  total_rounds: 'Swiss rounds',
+  top_cut: 'top cut',
 };
 
 function describeResult(entry: AuditLogView): string {
@@ -97,7 +99,15 @@ export function describeAuditEntry(entry: AuditLogView): string {
       return name ? `Created the tournament "${name}"` : 'Created the tournament';
     }
     case 'tournament.updated': {
-      const fields = Object.keys(detail).map((k) => SETTING_LABELS[k] ?? k);
+      const fields = Object.keys(detail).map((k) => {
+        const label = SETTING_LABELS[k] ?? k;
+        // Rounds and cut are small numbers worth showing; the rest are only named.
+        const value = num(detail[k]);
+        if (value === null) return label;
+        if (k === 'total_rounds') return `${label} (now ${value})`;
+        if (k === 'top_cut') return `${label} (now ${value === 0 ? 'none' : `Top ${value}`})`;
+        return label;
+      });
       return fields.length > 0 ? `Updated tournament settings: ${fields.join(', ')}` : 'Updated tournament settings';
     }
     case 'tournament.registration_opened':

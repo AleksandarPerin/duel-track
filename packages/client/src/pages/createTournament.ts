@@ -8,6 +8,7 @@ export const ROUNDS_MIN = 3;
 export const ROUNDS_MAX = 10;
 export const TOP_CUTS = [0, 2, 4, 8] as const;
 export type TopCut = (typeof TOP_CUTS)[number];
+export const TOP_CUT_LABELS: Record<TopCut, string> = { 0: 'No cut', 2: 'Top 2', 4: 'Top 4', 8: 'Top 8' };
 
 export interface RoundPlan {
   totalRounds: number;

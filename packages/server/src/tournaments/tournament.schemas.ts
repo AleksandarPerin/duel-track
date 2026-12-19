@@ -6,6 +6,9 @@ const TOURNAMENT_FORMATS = [
 
 const REL_LEVELS = ['regular', 'competitive', 'professional'] as const;
 
+const TotalRounds = z.number().int().min(3).max(10);
+const TopCut = z.union([z.literal(0), z.literal(2), z.literal(4), z.literal(8)]);
+
 export const CreateTournamentSchema = z.object({
   name: z.string().trim().min(1).max(200),
   format: z.enum(TOURNAMENT_FORMATS),
@@ -14,14 +17,18 @@ export const CreateTournamentSchema = z.object({
   // UI's truthiness checks and updateTournament's change detection agree.
   venue: z.string().trim().max(200).transform((v) => (v === '' ? undefined : v)).optional(),
   scheduled_at: z.string().datetime({ offset: true }).optional(),
-  total_rounds: z.number().int().min(3).max(10),
-  top_cut: z.union([z.literal(0), z.literal(2), z.literal(4), z.literal(8)]).default(8),
+  total_rounds: TotalRounds,
+  top_cut: TopCut.default(8),
 }).strict();
 
 export const UpdateTournamentSchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),
   venue: z.string().trim().max(200).transform((v) => (v === '' ? null : v)).optional().nullable(),
   scheduled_at: z.string().datetime({ offset: true }).optional().nullable(),
+  // Only before the start (EDITABLE_STATUSES): the TO adjusts them once the
+  // real player count is known (PRD TRN-02, TRN-10).
+  total_rounds: TotalRounds.optional(),
+  top_cut: TopCut.optional(),
 }).strict().refine(
   (obj) => Object.keys(obj).length > 0,
   { message: 'At least one field must be provided' },

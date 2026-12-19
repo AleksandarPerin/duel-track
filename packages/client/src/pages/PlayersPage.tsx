@@ -5,6 +5,7 @@ import { AppHeader } from '../components/AppHeader';
 import { ApiError } from '../api/client';
 import { addGuestPlayer, getPlayers, getTournament, openRegistration, removePlayer } from '../api/tournaments';
 import { getSessionUserId } from '../api/sessionUser';
+import { RoundsSection } from './RoundsSection';
 import { PLAYER_NAME_MAX, playerCountLine, playerListAccess, playersErrorMessage } from './managePlayers';
 import '../styles/layout.css';
 import './PlayersPage.css';
@@ -122,6 +123,12 @@ export function PlayersPage() {
     setFocusReplacement(false);
   }, [focusReplacement, tournament]);
 
+  // The rounds form found the tournament started elsewhere; it says so
+  // itself once the page shows the started state.
+  function roundsLocked(): Promise<boolean> {
+    return refresh().then(() => true, () => false);
+  }
+
   async function handleOpenSignups() {
     setError(null);
     setStatus('');
@@ -166,6 +173,17 @@ export function PlayersPage() {
                 </>
               )}
             </p>
+
+            <RoundsSection
+              tournament={tournament}
+              editable={editable}
+              playerCount={players.length}
+              onSaved={setTournament}
+              // Not setError: an add/remove error stays until the next
+              // add/remove; the rounds form shows its own errors.
+              onStatus={setStatus}
+              onLocked={roundsLocked}
+            />
 
             {editable && tournament.status === 'draft' && (
               <section className="players-page__signups" aria-labelledby="signups-heading">
