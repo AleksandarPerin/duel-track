@@ -6,6 +6,9 @@ import { ApiError } from '../api/client';
 import { addGuestPlayer, getPlayers, getTournament, openRegistration, removePlayer } from '../api/tournaments';
 import { getSessionUserId } from '../api/sessionUser';
 import { RoundsSection } from './RoundsSection';
+import { DropPanel } from './DropPanel';
+import { canDropPlayers, dropErrorMessage, dropOutcomeLine, droppedLabel, startedCountLine } from './dropPlayer';
+import type { DropPlayerResponse } from '../api/tournaments';
 import { PLAYER_NAME_MAX, playerCountLine, playerListAccess, playersErrorMessage } from './managePlayers';
 import '../styles/layout.css';
 import './PlayersPage.css';
@@ -31,6 +34,11 @@ export function PlayersPage() {
   // the control that had focus is gone, so the reason takes focus instead.
   const noteRef = useRef<HTMLParagraphElement>(null);
   const [focusReplacement, setFocusReplacement] = useState(false);
+  // Drop: whose panel is open, and where focus goes when it closes.
+  const [dropping, setDropping] = useState<string | null>(null);
+  const [focusAfterDrop, setFocusAfterDrop] = useState<{ id: string; to: 'button' | 'label' } | null>(null);
+  const dropButtons = useRef(new Map<string, HTMLButtonElement>());
+  const droppedLabels = useRef(new Map<string, HTMLSpanElement>());
 
   useEffect(() => {
     if (error) errorRef.current?.focus();
@@ -123,6 +131,36 @@ export function PlayersPage() {
     setFocusReplacement(false);
   }, [focusReplacement, tournament]);
 
+  const dropAllowed = tournament ? canDropPlayers(tournament, getSessionUserId()) : false;
+  useEffect(() => {
+    if (!focusAfterDrop) return;
+    const el = (focusAfterDrop.to === 'button' ? dropButtons : droppedLabels).current.get(focusAfterDrop.id);
+    el?.focus();
+    setFocusAfterDrop(null);
+  }, [focusAfterDrop, players]);
+
+  function handleDropped(player: TournamentPlayerView, result: DropPlayerResponse) {
+    const opponentId = result.auto_result?.opponent_id;
+    const opponentName = opponentId ? (players ?? []).find((p) => p.id === opponentId)?.display_name ?? 'Their opponent' : null;
+    setDropping(null);
+    setPlayers((list) =>
+      (list ?? []).map((p) => (p.id === player.id ? { ...p, status: 'dropped', drop_round: result.drop_round } : p)),
+    );
+    setStatus(dropOutcomeLine(player.display_name, result.drop_round, opponentName, result.auto_result));
+    setFocusAfterDrop({ id: player.id, to: 'label' });
+  }
+
+  // The list may be stale (dropped elsewhere, tournament finished): reload
+  // it, and say what happened in the page alert.
+  async function handleDropError(err: unknown) {
+    setDropping(null);
+    setStatus('');
+    if (err instanceof ApiError && ['PLAYER_NOT_ACTIVE', 'PLAYER_NOT_FOUND', 'TOURNAMENT_NOT_IN_PROGRESS', 'DROPPER_WON_GAME_REQUIRED', 'PLAYER_ADVANCING'].includes(err.code)) {
+      await refresh().catch(() => {});
+    }
+    setError(dropErrorMessage(err));
+  }
+
   // The rounds form found the tournament started elsewhere; it says so
   // itself once the page shows the started state.
   function roundsLocked(): Promise<boolean> {
@@ -165,7 +203,9 @@ export function PlayersPage() {
           <>
             <p className="players-page__tournament">{tournament.name}</p>
             <p>
-              {playerCountLine(players.length)}
+              {tournament.status === 'draft' || tournament.status === 'registration'
+                ? playerCountLine(players.length)
+                : startedCountLine(players, tournament.status)}
               {editable && players.length >= MIN_PLAYERS && (
                 <>
                   {' '}
@@ -235,6 +275,7 @@ export function PlayersPage() {
                 {access.note}
               </p>
             )}
+            {dropAllowed && <p>A player who leaves can be dropped with Drop next to their name.</p>}
 
             {error && (
               <p role="alert" ref={errorRef} tabIndex={-1}>
@@ -251,10 +292,55 @@ export function PlayersPage() {
                   <li key={p.id} className="player-list__item">
                     <span className="player-list__seed">{p.sort_seed}</span>
                     <span className="player-list__name">{p.display_name}</span>
+                    {p.status !== 'active' && (
+                      <span
+                        className="player-list__dropped"
+                        tabIndex={-1}
+                        ref={(el) => {
+                          if (el) droppedLabels.current.set(p.id, el);
+                          else droppedLabels.current.delete(p.id);
+                        }}
+                      >
+                        <span className="visually-hidden">{p.display_name}: </span>
+                        {droppedLabel(p.drop_round)}
+                      </span>
+                    )}
+                    {dropAllowed && p.status === 'active' && dropping !== p.id && (
+                      <button
+                        type="button"
+                        className="player-list__action"
+                        disabled={dropping !== null}
+                        aria-label={`Drop ${p.display_name}`}
+                        ref={(el) => {
+                          if (el) dropButtons.current.set(p.id, el);
+                          else dropButtons.current.delete(p.id);
+                        }}
+                        onClick={() => {
+                          setError(null);
+                          setStatus('');
+                          setDropping(p.id);
+                        }}
+                      >
+                        Drop
+                      </button>
+                    )}
+                    {dropping === p.id && (
+                      <DropPanel
+                        tournamentId={tournamentId}
+                        player={p}
+                        players={players}
+                        onCancel={() => {
+                          setDropping(null);
+                          setFocusAfterDrop({ id: p.id, to: 'button' });
+                        }}
+                        onDropped={(result) => handleDropped(p, result)}
+                        onError={handleDropError}
+                      />
+                    )}
                     {editable && (
                       <button
                         type="button"
-                        className="player-list__remove"
+                        className="player-list__action"
                         disabled={busy}
                         aria-label={`Remove ${p.display_name}`}
                         onClick={() => handleRemove(p)}

@@ -114,6 +114,13 @@ describe('describeAuditEntry', () => {
     );
   });
 
+  it('gives the score of a drop’s auto-recorded loss when the entry has it', () => {
+    const auto = { pairing_id: 'x', outcome: 'player2_win', opponent_id: 'o', player1_game_wins: 1, player2_game_wins: 2 };
+    expect(describeAuditEntry(entry('player.dropped', { drop_round: 2, auto_result: auto }, { player_name: 'Ann' }))).toBe(
+      'Dropped Ann in Round 2 — their open match was recorded as a 1–2 loss',
+    );
+  });
+
   it('names a change of Swiss rounds or top cut', () => {
     expect(describeAuditEntry(entry('tournament.updated', { total_rounds: 5, top_cut: 4 }))).toBe(
       'Updated tournament settings: Swiss rounds (now 5), top cut (now Top 4)',

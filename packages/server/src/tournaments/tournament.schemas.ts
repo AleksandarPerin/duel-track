@@ -58,9 +58,16 @@ export const ReorderSeedsSchema = z.object({
     .max(512),
 });
 
+// dropper_won_game: needed when the player's match this round is unfinished.
+// MTR 2.5: a conceding player who won a game is reported 2-1, else 2-0.
+export const DropPlayerSchema = z.object({
+  dropper_won_game: z.boolean().optional(),
+}).strict();
+
 export const UUIDParamSchema = z.string().uuid();
 
 export type CreateTournamentInput = z.infer<typeof CreateTournamentSchema>;
 export type UpdateTournamentInput = z.infer<typeof UpdateTournamentSchema>;
 export type AddPlayerInput = z.infer<typeof AddPlayerSchema>;
 export type ReorderSeedsInput = z.infer<typeof ReorderSeedsSchema>;
+export type DropPlayerInput = z.infer<typeof DropPlayerSchema>;

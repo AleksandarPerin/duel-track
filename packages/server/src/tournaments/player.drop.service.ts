@@ -8,6 +8,8 @@ export interface DropPlayerResult {
     pairing_id: string;
     outcome: string;
     opponent_id: string;
+    player1_game_wins: number;
+    player2_game_wins: number;
   } | null;
 }
 
@@ -15,6 +17,9 @@ export async function dropPlayer(
   tournamentId: string,
   playerId: string,
   organizerId: string,
+  // Whether the dropper had won a game in their unfinished match; required
+  // only when there is one (MTR 2.5: then reported 2-1, otherwise 2-0).
+  dropperWonGame?: boolean,
 ): Promise<DropPlayerResult> {
   const client = await pool.connect();
   let originalError: unknown;
@@ -48,6 +53,44 @@ export async function dropPlayer(
 
     const currentRound = Number(t.current_round);
 
+    // Top cut: a player who is already through this elimination round (a
+    // bye, or a recorded win) can't be dropped here. advanceEliminationRound
+    // would refuse to advance a dropped winner (WINNER_NO_LONGER_ACTIVE) and
+    // nothing can undo it, leaving the event stuck. MTR 2.10 ("no other
+    // player is advanced as a replacement"; in single elimination "the
+    // highest ranked remaining player receives a bye") is not implemented.
+    if (t.status === 'top_cut') {
+      // Lock order: the player's pairing in the active round first (bye or
+      // not, finished or not), then the check. A result committed before the
+      // lock is seen by the check (a new statement under READ COMMITTED); a
+      // result entered after it waits for this drop and then finds the
+      // drop's own auto-result. Checking without the lock left a window in
+      // which a judge's win could commit between the check and the
+      // open-match query below.
+      await client.query(
+        `SELECT p.id FROM pairings p
+         JOIN rounds r ON r.id = p.round_id
+         WHERE r.tournament_id = $1 AND r.round_number = $2 AND r.status = 'active'
+           AND (p.player1_id = $3 OR p.player2_id = $3)
+         FOR UPDATE OF p`,
+        [tournamentId, currentRound, playerId],
+      );
+      const { rows: through } = await client.query(
+        `SELECT 1
+         FROM pairings p
+         JOIN rounds r ON r.id = p.round_id
+         LEFT JOIN results res ON res.pairing_id = p.id
+         WHERE r.tournament_id = $1 AND r.round_number = $2 AND r.status = 'active'
+           AND ((p.is_bye AND p.player1_id = $3)
+             OR (res.outcome = 'player1_win' AND p.player1_id = $3)
+             OR (res.outcome = 'player2_win' AND p.player2_id = $3))`,
+        [tournamentId, currentRound, playerId],
+      );
+      if (through.length > 0) {
+        throw new AppError('PLAYER_ADVANCING', 'The player is already through to the next elimination round');
+      }
+    }
+
     // Find open (no result) non-bye pairing for this player in the active round
     const { rows: openPairings } = await client.query<{
       id: string;
@@ -69,25 +112,51 @@ export async function dropPlayer(
 
     if (openPairings.length > 0) {
       const pairing = openPairings[0]!;
+      // (Sent when there is no open match, dropper_won_game is ignored.)
+      if (dropperWonGame === undefined) {
+        throw new AppError(
+          'DROPPER_WON_GAME_REQUIRED',
+          'The player has an unfinished match: say whether they had won a game in it',
+        );
+      }
       const droppedIsP1 = pairing.player1_id === playerId;
       const outcome = droppedIsP1 ? 'player2_win' : 'player1_win';
       const opponentId = droppedIsP1 ? pairing.player2_id : pairing.player1_id;
+      // The dropper concedes (MTR 2.5): opponent 2 games, dropper 1 if they won one.
+      const dropperGames = dropperWonGame ? 1 : 0;
+      const p1Games = droppedIsP1 ? dropperGames : 2;
+      const p2Games = droppedIsP1 ? 2 : dropperGames;
 
-      await client.query(
+      // A result entered while this waited for the pairing lock is not
+      // visible to the SELECT above (READ COMMITTED re-checks only the
+      // locked pairing row), so the insert can find one: keep it and claim
+      // no auto-result.
+      const inserted = await client.query(
         `INSERT INTO results
            (pairing_id, player1_game_wins, player2_game_wins, games_drawn, outcome, entered_by)
          VALUES ($1, $2, $3, 0, $4, $5)
          ON CONFLICT (pairing_id) DO NOTHING`,
-        [
-          pairing.id,
-          droppedIsP1 ? 0 : 2,
-          droppedIsP1 ? 2 : 0,
-          outcome,
-          organizerId,
-        ],
+        [pairing.id, p1Games, p2Games, outcome, organizerId],
       );
 
-      autoResult = { pairing_id: pairing.id, outcome, opponent_id: opponentId };
+      if (inserted.rowCount === 1) {
+        autoResult = {
+          pairing_id: pairing.id, outcome, opponent_id: opponentId,
+          player1_game_wins: p1Games, player2_game_wins: p2Games,
+        };
+      } else if (t.status === 'top_cut') {
+        // Top cut: if that late result has the dropper winning, they are
+        // through, and dropping them would leave the event stuck (see above).
+        // A new statement sees the committed row.
+        const { rows: late } = await client.query<{ outcome: string }>(
+          'SELECT outcome FROM results WHERE pairing_id = $1',
+          [pairing.id],
+        );
+        const dropperWon = late[0]?.outcome === (droppedIsP1 ? 'player1_win' : 'player2_win');
+        if (dropperWon) {
+          throw new AppError('PLAYER_ADVANCING', 'The player is already through to the next elimination round');
+        }
+      }
     }
 
     await client.query(

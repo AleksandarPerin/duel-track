@@ -155,7 +155,14 @@ export function describeAuditEntry(entry: AuditLogView): string {
     case 'player.dropped': {
       const round = num(detail.drop_round);
       const text = `Dropped ${player ?? 'a player'}${round != null ? ` in Round ${round}` : ''}`;
-      return detail.auto_result ? `${text} — their open match was recorded as a loss` : text;
+      const auto = detail.auto_result as Record<string, unknown> | null | undefined;
+      if (!auto) return text;
+      const p1 = num(auto.player1_game_wins);
+      const p2 = num(auto.player2_game_wins);
+      // Entries from before scores were stored name only the loss.
+      if (p1 === null || p2 === null) return `${text} — their open match was recorded as a loss`;
+      const [mine, theirs] = auto.outcome === 'player1_win' ? [p2, p1] : [p1, p2];
+      return `${text} — their open match was recorded as a ${mine}–${theirs} loss`;
     }
     case 'judge.assigned':
       return user ? `Assigned ${user} as a judge` : 'Assigned a judge';

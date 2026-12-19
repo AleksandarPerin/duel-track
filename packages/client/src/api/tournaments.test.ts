@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  addGuestPlayer, createTournament, getPlayers, getTournament, openRegistration, removePlayer, updateRounds,
+  addGuestPlayer, createTournament, getPlayers, getTournament, openRegistration, removePlayer, updateRounds, dropPlayer,
 } from './tournaments';
 
 // The requests these send must match the server's routes and strict schemas
@@ -69,6 +69,14 @@ describe('tournament API calls', () => {
     expect(req).toMatchObject({ method: 'PATCH', body: { total_rounds: 5, top_cut: 4 } });
     expect(Object.keys(req.body)).toEqual(['total_rounds', 'top_cut']);
     expect(req.headers).toMatchObject({ 'x-csrf-token': 'tok' });
+  });
+
+  it('drops a player with a PATCH, sending the game answer only when given', async () => {
+    await dropPlayer(T, 'p1', true);
+    expect(call(`/api/tournaments/${T}/players/p1/drop`)).toMatchObject({ method: 'PATCH', body: { dropper_won_game: true } });
+    fetchMock.mockClear();
+    await dropPlayer(T, 'p2');
+    expect(call(`/api/tournaments/${T}/players/p2/drop`)).toMatchObject({ method: 'PATCH', body: {} });
   });
 
   it('reads a tournament and its players with GET', async () => {
