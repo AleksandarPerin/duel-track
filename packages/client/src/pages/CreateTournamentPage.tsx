@@ -16,6 +16,7 @@ import {
   createTournamentErrorMessage,
   roundPlan,
   scheduledAtIso,
+  TOP_CUT_LABELS,
   type TopCut,
 } from './createTournament';
 
@@ -33,7 +34,6 @@ const RELS: Array<[RELLevel, string]> = [
   ['competitive', 'Competitive'],
   ['professional', 'Professional'],
 ];
-const TOP_CUT_LABELS: Record<TopCut, string> = { 0: 'No cut', 2: 'Top 2', 4: 'Top 4', 8: 'Top 8' };
 
 function parsePlayers(value: string): number {
   return value.trim() === '' ? Number.NaN : Number(value);

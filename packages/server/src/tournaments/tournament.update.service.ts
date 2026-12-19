@@ -56,10 +56,18 @@ export async function updateTournament(
     if (input.scheduled_at !== undefined && toTime(input.scheduled_at) !== toTime(tournament.scheduled_at)) {
       changedFields.scheduled_at = input.scheduled_at;
     }
+    if (input.total_rounds !== undefined && input.total_rounds !== Number(tournament.total_rounds)) {
+      changedFields.total_rounds = input.total_rounds;
+    }
+    if (input.top_cut !== undefined && input.top_cut !== Number(tournament.top_cut)) {
+      changedFields.top_cut = input.top_cut;
+    }
 
     // Column names go into the SQL text, so they come from this fixed map —
     // never from the keys of an object that could one day carry client input.
-    const COLUMNS = { name: 'name', venue: 'venue', scheduled_at: 'scheduled_at' } as const;
+    const COLUMNS = {
+      name: 'name', venue: 'venue', scheduled_at: 'scheduled_at', total_rounds: 'total_rounds', top_cut: 'top_cut',
+    } as const;
     const updates: string[] = [];
     const values: unknown[] = [];
     let idx = 1;

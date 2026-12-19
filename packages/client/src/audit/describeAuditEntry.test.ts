@@ -114,6 +114,15 @@ describe('describeAuditEntry', () => {
     );
   });
 
+  it('names a change of Swiss rounds or top cut', () => {
+    expect(describeAuditEntry(entry('tournament.updated', { total_rounds: 5, top_cut: 4 }))).toBe(
+      'Updated tournament settings: Swiss rounds (now 5), top cut (now Top 4)',
+    );
+    expect(describeAuditEntry(entry('tournament.updated', { top_cut: 0 }))).toBe(
+      'Updated tournament settings: top cut (now none)',
+    );
+  });
+
   it('includes drawn games in a score', () => {
     const e = entry(
       'result.entered',

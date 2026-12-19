@@ -50,6 +50,9 @@ export default defineConfig({
         CORS_ORIGIN: `http://localhost:${WEB_PORT}`,
         // Tests sign up and sign in many times a minute from one IP.
         AUTH_RATE_LIMIT_MAX: '1000',
+        // Tests arrange tournaments and players through the API from one IP;
+        // the production default (60/min) made the suite fail once it grew.
+        TOURNAMENT_RATE_LIMIT_MAX: '1000',
       },
     },
     {
