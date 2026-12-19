@@ -47,7 +47,7 @@
   overflow-wrap: anywhere;
 }
 
-.player-list__remove {
+.player-list__action {
   min-height: 44px;
 }
 
@@ -98,4 +98,43 @@
 .rounds-section__saved,
 .rounds-section__locked {
   font-weight: 600;
+}
+
+.player-list__item {
+  flex-wrap: wrap;
+}
+
+.player-list__dropped {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.drop-panel {
+  flex-basis: 100%;
+  margin: var(--space-2) 0 0;
+}
+
+.drop-panel__question {
+  border: 0;
+  padding: 0;
+  margin: 0 0 var(--space-2);
+  min-width: 0;
+}
+
+.drop-panel__question legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+}
+
+.drop-panel__question label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+}
+
+.drop-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }

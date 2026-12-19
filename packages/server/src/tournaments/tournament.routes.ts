@@ -5,6 +5,7 @@ import { AppError } from '../errors/AppError';
 import {
   CreateTournamentSchema,
   UpdateTournamentSchema,
+  DropPlayerSchema,
   AddPlayerSchema,
   ReorderSeedsSchema,
   UUIDParamSchema,
@@ -63,6 +64,8 @@ function handleServiceError(err: unknown, reply: FastifyReply) {
     PLAYER_ALREADY_REGISTERED: 409,
     PLAYER_IS_JUDGE: 409,
     PLAYER_NOT_ACTIVE: 409,
+    DROPPER_WON_GAME_REQUIRED: 400,
+    PLAYER_ADVANCING: 409,
     DUPLICATE_SEEDS: 422,
     INVALID_SEED_LIST: 422,
     INVALID_CSV: 400,
@@ -250,7 +253,7 @@ const tournamentRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // Drop a player mid-tournament (auto-resolves open match as loss for dropped player)
-  fastify.patch<{ Params: { id: string; playerId: string } }>('/:id/players/:playerId/drop', {
+  fastify.patch<{ Params: { id: string; playerId: string }; Body: unknown }>('/:id/players/:playerId/drop', {
     config: { rateLimit: TOURNAMENT_RATE_LIMIT },
     preHandler: [authenticate, fastify.csrfProtection],
     handler: async (request, reply) => {
@@ -258,9 +261,14 @@ const tournamentRoutes: FastifyPluginAsync = async (fastify) => {
       const playerId = parseId(request.params.playerId);
       if (!id || !playerId) return reply.code(400).send({ error: 'INVALID_ID' });
 
+      const parsed = DropPlayerSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.code(400).send({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() });
+      }
+
       const user = request.user!;
       try {
-        const result = await dropPlayer(id, playerId, user.id);
+        const result = await dropPlayer(id, playerId, user.id, parsed.data.dropper_won_game);
 
         await safeAuditLog(request.log, {
           tournamentId: id,

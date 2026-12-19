@@ -48,3 +48,24 @@ export function updateRounds(
     body: { total_rounds: input.total_rounds, top_cut: input.top_cut },
   });
 }
+
+export interface DropPlayerResponse {
+  player_id: string;
+  drop_round: number;
+  auto_result: {
+    pairing_id: string;
+    outcome: string;
+    opponent_id: string;
+    player1_game_wins: number;
+    player2_game_wins: number;
+  } | null;
+}
+
+// dropperWonGame: required by the server when the player's match this round
+// is unfinished (MTR 2.5: recorded 2-1 if they had won a game, else 2-0).
+export function dropPlayer(tournamentId: string, playerId: string, dropperWonGame?: boolean): Promise<DropPlayerResponse> {
+  return apiRequest<DropPlayerResponse>(`/tournaments/${tournamentId}/players/${playerId}/drop`, {
+    method: 'PATCH',
+    body: dropperWonGame === undefined ? {} : { dropper_won_game: dropperWonGame },
+  });
+}

@@ -3,10 +3,13 @@ import { advanceRound, getPairings, startTournament } from './pairings';
 import { getStandings, publishStandings } from './standings';
 import { submitResult } from './results';
 import { getMyAssignments } from './profile';
+import { getAuditLog } from './audit';
+import { register, logout } from './auth';
 
 // The requests these send must match the server's routes
 // (pairing.routes.ts, standings.routes.ts, result.routes.ts,
-// profile.routes.ts); the int tests pin the server side.
+// profile.routes.ts, audit.routes.ts, auth.routes.ts); the int tests pin
+// the server side.
 
 let fetchMock: ReturnType<typeof vi.fn>;
 let status = 200;
@@ -69,5 +72,31 @@ describe('round API calls', () => {
   it('reads the caller’s tournaments from their profile', async () => {
     await getMyAssignments();
     expect(call('/api/profile/assignments').method).toBe('GET');
+  });
+});
+
+describe('audit and account API calls', () => {
+  it('reads the audit log, paging back with an encoded cursor', async () => {
+    await getAuditLog(T);
+    expect(call(`/api/tournaments/${T}/audit`).method).toBe('GET');
+    await getAuditLog(T, 'a b&c');
+    expect(call(`/api/tournaments/${T}/audit?before=a%20b%26c`).method).toBe('GET');
+  });
+
+  it('registers with the server’s field names, and a 401 there is the form’s to show (no sign-in redirect)', async () => {
+    await register('ann@example.test', 'Ann', 'pw-123456789');
+    expect(call('/api/auth/register')).toMatchObject({
+      method: 'POST', body: { email: 'ann@example.test', display_name: 'Ann', password: 'pw-123456789' },
+    });
+    status = 401;
+    const assign = vi.fn();
+    vi.stubGlobal('window', { location: { assign, pathname: '/register' } });
+    await expect(register('x@example.test', 'X', 'pw-123456789')).rejects.toMatchObject({ status: 401 });
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('signs out with a POST and the CSRF token', async () => {
+    await logout();
+    expect(call('/api/auth/logout')).toMatchObject({ method: 'POST', headers: { 'x-csrf-token': 'tok' } });
   });
 });
