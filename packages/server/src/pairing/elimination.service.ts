@@ -107,7 +107,8 @@ export async function generateEliminationRound1(
 }
 
 // Close the current elimination round and either complete the tournament (1 winner)
-// or generate the next elimination round (winners re-seeded by original Swiss rank).
+// or generate the next elimination round (winners re-seeded by original Swiss rank;
+// a winner who has dropped is skipped, MTR 2.10).
 export async function advanceEliminationRound(
   client: PoolClient,
   tournamentId: string,
@@ -168,50 +169,41 @@ export async function advanceEliminationRound(
   );
   for (const b of byeRows) winners.push(b.player1_id);
 
-  // Unlike generateEliminationRound1 (which seeds only status = 'active'
-  // players), a winner here is derived purely from a recorded match outcome
-  // or bye — nothing re-checks whether that player was dropped between
-  // playing their match and this round closing. Without this check a
-  // dropped player advances (and could even be crowned champion) silently.
-  // Not safe to auto-resolve (e.g. auto-advance the opponent instead): that
-  // would rewrite bracket history the organizer didn't ask for, so this
-  // forces explicit organizer intervention instead.
-  const { rows: winnerStatus } = await client.query<{ id: string; status: string }>(
-    `SELECT id, status FROM tournament_players WHERE id = ANY($1::uuid[])`,
+  // A winner who has since dropped (or been disqualified) is not advanced,
+  // and nobody replaces them. MTR 2.10 (effective 27 February 2026): "If a
+  // player drops from a tournament after a cut has been made, no other player
+  // is advanced as a replacement. If the remaining part of the tournament is
+  // single elimination, the highest ranked remaining player receives a bye
+  // for the next round instead."
+  const { rows: activeRows } = await client.query<{ id: string }>(
+    `SELECT id FROM tournament_players WHERE id = ANY($1::uuid[]) AND status = 'active'`,
     [winners],
   );
-  const inactiveWinners = winnerStatus.filter((r) => r.status !== 'active');
-  if (inactiveWinners.length > 0) {
+  const active = new Set(activeRows.map((r) => r.id));
+  const advancing = winners.filter((id) => active.has(id));
+
+  // The drop service refuses the drop that would leave nobody (e.g. the winner of
+  // the final); reaching here with nobody means the data is inconsistent.
+  if (advancing.length === 0) {
     throw new AppError(
-      'WINNER_NO_LONGER_ACTIVE',
-      `${inactiveWinners.length} advancing player(s) are no longer active (dropped) — resolve before continuing`,
+      'ELIMINATION_BRACKET_CORRUPT',
+      'No active player is left to advance — cannot finish the elimination round',
     );
   }
 
-  if (winners.length === 1) {
+  if (advancing.length === 1) {
     await client.query(`UPDATE tournaments SET status = 'completed' WHERE id = $1`, [tournamentId]);
     return { completed: true, roundNumber: currentRoundNumber };
   }
 
-  // H2 fix: winner count must be even to pair the next round.
-  // With well-formed brackets (power-of-2 sizes) this is always true, but guard
-  // explicitly in case of data anomalies.
-  if (winners.length % 2 !== 0) {
-    throw new AppError(
-      'ELIMINATION_BRACKET_CORRUPT',
-      `Winner count (${winners.length}) is odd — cannot generate next elimination round`,
-    );
-  }
-
-  // Re-order winners by original Swiss seed (lowest rank = best seed)
+  // Re-order by original Swiss seed (lowest rank = best seed)
   const { rows: seedRows } = await client.query<{ player_id: string; rank: number }>(
     `SELECT player_id, rank FROM standings
      WHERE tournament_id = $1 AND round_number = $2`,
     [tournamentId, finalSwissRound],
   );
   const swissRank = new Map(seedRows.map((r) => [r.player_id, r.rank]));
-  const sorted = [...winners].sort((a, b) => (swissRank.get(a) ?? 999) - (swissRank.get(b) ?? 999));
-  const N = sorted.length;
+  const sorted = [...advancing].sort((a, b) => (swissRank.get(a) ?? 999) - (swissRank.get(b) ?? 999));
   const nextRoundNumber = currentRoundNumber + 1;
 
   await client.query(
@@ -221,8 +213,21 @@ export async function advanceEliminationRound(
 
   const round = await insertRound(client, tournamentId, nextRoundNumber, timerFor(format));
   const pairings: Pairing[] = [];
+  let table = 1;
+  // An odd count (only after a drop): the highest ranked gets the bye.
+  // MTR 2.10 gives one bye per drop. With a cut of at most Top 8 (CHECK
+  // top_cut IN (0,2,4,8)) at most 4 advance, and the parity rule pairs the
+  // same matches; the one difference is two drops among four quarter-final
+  // winners, where the two left go straight to the final instead of each
+  // taking a semi-final bye (same final). A larger cut would need
+  // ceilPow2(n) - n byes, as in generateEliminationRound1.
+  const playing = sorted.length % 2 === 1 ? sorted.slice(1) : sorted;
+  if (playing.length < sorted.length) {
+    pairings.push(await insertPairing(client, round.id, table++, sorted[0]!, null));
+  }
+  const N = playing.length;
   for (let i = 0; i < N / 2; i++) {
-    pairings.push(await insertPairing(client, round.id, i + 1, sorted[i], sorted[N - 1 - i]));
+    pairings.push(await insertPairing(client, round.id, table++, playing[i]!, playing[N - 1 - i]!));
   }
 
   return { completed: false, round, pairings };

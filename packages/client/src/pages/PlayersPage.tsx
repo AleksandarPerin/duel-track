@@ -155,7 +155,7 @@ export function PlayersPage() {
   async function handleDropError(err: unknown) {
     setDropping(null);
     setStatus('');
-    if (err instanceof ApiError && ['PLAYER_NOT_ACTIVE', 'PLAYER_NOT_FOUND', 'TOURNAMENT_NOT_IN_PROGRESS', 'DROPPER_WON_GAME_REQUIRED', 'PLAYER_ADVANCING'].includes(err.code)) {
+    if (err instanceof ApiError && ['PLAYER_NOT_ACTIVE', 'PLAYER_NOT_FOUND', 'TOURNAMENT_NOT_IN_PROGRESS', 'DROPPER_WON_GAME_REQUIRED', 'NO_PLAYER_LEFT_TO_ADVANCE'].includes(err.code)) {
       await refresh().catch(() => {});
     }
     setError(dropErrorMessage(err));

@@ -72,8 +72,8 @@ describe('dropErrorMessage', () => {
     expect(dropErrorMessage(new ApiError(400, 'DROPPER_WON_GAME_REQUIRED'))).toBe(
       'Their match this round isn’t finished yet. Tap Drop again to say whether they had won a game in it.',
     );
-    expect(dropErrorMessage(new ApiError(409, 'PLAYER_ADVANCING'))).toBe(
-      'That player is already through to the next top-cut round, so DuelTrack can’t drop them now.',
+    expect(dropErrorMessage(new ApiError(409, 'NO_PLAYER_LEFT_TO_ADVANCE'))).toBe(
+      'That player is the only one left who can advance, so dropping them would leave the event without a winner. Close the round to finish the event.',
     );
     expect(dropErrorMessage(new ApiError(403, 'FORBIDDEN'))).toBe('Only the tournament organizer can drop players.');
     expect(dropErrorMessage(new ApiError(404, 'PLAYER_NOT_FOUND'))).toBe('That player is no longer in the tournament. The list has been refreshed.');

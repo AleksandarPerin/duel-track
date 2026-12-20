@@ -65,7 +65,7 @@ function handleServiceError(err: unknown, reply: FastifyReply) {
     PLAYER_IS_JUDGE: 409,
     PLAYER_NOT_ACTIVE: 409,
     DROPPER_WON_GAME_REQUIRED: 400,
-    PLAYER_ADVANCING: 409,
+    NO_PLAYER_LEFT_TO_ADVANCE: 409,
     DUPLICATE_SEEDS: 422,
     INVALID_SEED_LIST: 422,
     INVALID_CSV: 400,
