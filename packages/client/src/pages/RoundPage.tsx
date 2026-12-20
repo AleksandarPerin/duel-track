@@ -324,7 +324,7 @@ export function RoundPage() {
           <p ref={noteRef} role="status" tabIndex={-1}>
             Tournament complete.{' '}
             {completedNote.phase === 'elimination'
-              ? 'The final has been decided. Swiss standings are on each Swiss round’s page.'
+              ? 'The top cut is over. Swiss standings are on each Swiss round’s page.'
               : 'Review and publish the final standings below.'}
           </p>
         ) : (
@@ -333,7 +333,7 @@ export function RoundPage() {
             <p ref={noteRef} role="status" tabIndex={-1}>
               Round {closedRound} closed.{' '}
               {closedPhase === 'elimination' ? (
-                'Its winners have advanced to this round.'
+                'Its winners still in the event have advanced to this round.'
               ) : (
                 <>
                   <Link to={`/t/${tournamentId}/r/${closedRound}`}>Review and publish its standings</Link>.

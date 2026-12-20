@@ -53,20 +53,14 @@ export async function dropPlayer(
 
     const currentRound = Number(t.current_round);
 
-    // Top cut: a player who is already through this elimination round (a
-    // bye, or a recorded win) can't be dropped here. advanceEliminationRound
-    // would refuse to advance a dropped winner (WINNER_NO_LONGER_ACTIVE) and
-    // nothing can undo it, leaving the event stuck. MTR 2.10 ("no other
-    // player is advanced as a replacement"; in single elimination "the
-    // highest ranked remaining player receives a bye") is not implemented.
+    // Top cut: lock the player's own pairing in the active round (bye or
+    // not, finished or not) before reading it, so a judge's result for it
+    // can't commit between the reads below (READ COMMITTED); a result
+    // entered after the lock waits and then finds the drop's own
+    // auto-result. Results on other tables need no lock: they can't bring
+    // the "anyone left to advance" count below to zero (an open match
+    // counts both players, a finished one its winner).
     if (t.status === 'top_cut') {
-      // Lock order: the player's pairing in the active round first (bye or
-      // not, finished or not), then the check. A result committed before the
-      // lock is seen by the check (a new statement under READ COMMITTED); a
-      // result entered after it waits for this drop and then finds the
-      // drop's own auto-result. Checking without the lock left a window in
-      // which a judge's win could commit between the check and the
-      // open-match query below.
       await client.query(
         `SELECT p.id FROM pairings p
          JOIN rounds r ON r.id = p.round_id
@@ -75,20 +69,6 @@ export async function dropPlayer(
          FOR UPDATE OF p`,
         [tournamentId, currentRound, playerId],
       );
-      const { rows: through } = await client.query(
-        `SELECT 1
-         FROM pairings p
-         JOIN rounds r ON r.id = p.round_id
-         LEFT JOIN results res ON res.pairing_id = p.id
-         WHERE r.tournament_id = $1 AND r.round_number = $2 AND r.status = 'active'
-           AND ((p.is_bye AND p.player1_id = $3)
-             OR (res.outcome = 'player1_win' AND p.player1_id = $3)
-             OR (res.outcome = 'player2_win' AND p.player2_id = $3))`,
-        [tournamentId, currentRound, playerId],
-      );
-      if (through.length > 0) {
-        throw new AppError('PLAYER_ADVANCING', 'The player is already through to the next elimination round');
-      }
     }
 
     // Find open (no result) non-bye pairing for this player in the active round
@@ -144,18 +124,35 @@ export async function dropPlayer(
           pairing_id: pairing.id, outcome, opponent_id: opponentId,
           player1_game_wins: p1Games, player2_game_wins: p2Games,
         };
-      } else if (t.status === 'top_cut') {
-        // Top cut: if that late result has the dropper winning, they are
-        // through, and dropping them would leave the event stuck (see above).
-        // A new statement sees the committed row.
-        const { rows: late } = await client.query<{ outcome: string }>(
-          'SELECT outcome FROM results WHERE pairing_id = $1',
-          [pairing.id],
+      }
+    }
+
+    // Top cut: a player already through this round (a bye or a win) is
+    // simply not advanced, and nobody replaces them (MTR 2.10); the
+    // elimination engine skips them. Refuse only the drop that would leave
+    // nobody to advance (e.g. the winner of the final): the MTR is silent
+    // there, and the event would end without a winner (product decision,
+    // PRD decision log).
+    if (t.status === 'top_cut') {
+      const { rows: left } = await client.query(
+        `SELECT 1
+         FROM tournament_players tp
+         JOIN pairings p ON p.player1_id = tp.id OR p.player2_id = tp.id
+         JOIN rounds r ON r.id = p.round_id
+         LEFT JOIN results res ON res.pairing_id = p.id
+         WHERE tp.tournament_id = $1 AND tp.status = 'active' AND tp.id <> $3
+           AND r.tournament_id = $1 AND r.round_number = $2 AND r.status = 'active'
+           AND (p.is_bye OR res.id IS NULL
+             OR (res.outcome = 'player1_win' AND p.player1_id = tp.id)
+             OR (res.outcome = 'player2_win' AND p.player2_id = tp.id))
+         LIMIT 1`,
+        [tournamentId, currentRound, playerId],
+      );
+      if (left.length === 0) {
+        throw new AppError(
+          'NO_PLAYER_LEFT_TO_ADVANCE',
+          'The player is the only one left who can advance. Close the round to finish the event.',
         );
-        const dropperWon = late[0]?.outcome === (droppedIsP1 ? 'player1_win' : 'player2_win');
-        if (dropperWon) {
-          throw new AppError('PLAYER_ADVANCING', 'The player is already through to the next elimination round');
-        }
       }
     }
 

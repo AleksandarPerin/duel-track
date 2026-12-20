@@ -16,8 +16,6 @@ function advanceErrorMessage(err: ApiError): string {
       return 'This tournament no longer exists.';
     case 'FORBIDDEN':
       return 'Only the tournament organizer can close a round.';
-    case 'WINNER_NO_LONGER_ACTIVE':
-      return 'A match winner has since been dropped, so the bracket can’t advance automatically. Resolve it before closing the round.';
     case 'INSUFFICIENT_PLAYERS_FOR_CUT':
       return 'Not enough active players remain to start the top cut.';
     case 'INVALID_ELIMINATION_RESULT':

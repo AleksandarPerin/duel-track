@@ -62,8 +62,8 @@ export function dropErrorMessage(err: unknown): string {
       return 'The tournament is no longer running, so players can’t be dropped.';
     case 'DROPPER_WON_GAME_REQUIRED':
       return 'Their match this round isn’t finished yet. Tap Drop again to say whether they had won a game in it.';
-    case 'PLAYER_ADVANCING':
-      return 'That player is already through to the next top-cut round, so DuelTrack can’t drop them now.';
+    case 'NO_PLAYER_LEFT_TO_ADVANCE':
+      return 'That player is the only one left who can advance, so dropping them would leave the event without a winner. Close the round to finish the event.';
     case 'FORBIDDEN':
       return 'Only the tournament organizer can drop players.';
   }
