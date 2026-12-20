@@ -5,11 +5,36 @@ updates:
     directory: /
     schedule:
       interval: monthly
-  # npm updates arrive as one grouped PR a month, so they stay reviewable.
+  # npm: an update goes into the first group it matches.
+  # - pdfkit is 0.x, where a "minor" can break: its own PR, with its types.
+  # - Packages that only work at matching majors move together (react,
+  #   vitest), so each set can pass CI.
+  # - All other minor and patch updates: one PR a month.
+  # - Any other major update: its own PR, reviewed and tested alone.
+  # TypeScript stays on 5.x and @types/node follows the Node version we run,
+  # so their majors are not offered.
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: monthly
     groups:
-      npm:
+      pdfkit:
+        applies-to: version-updates
+        patterns: [pdfkit, '@types/pdfkit']
+      react-major:
+        applies-to: version-updates
+        patterns: [react, react-dom, '@types/react', '@types/react-dom']
+        update-types: [major]
+      vitest-major:
+        applies-to: version-updates
+        patterns: [vitest, '@vitest/*']
+        update-types: [major]
+      npm-minor-and-patch:
+        applies-to: version-updates
         patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
