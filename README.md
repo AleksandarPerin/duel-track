@@ -39,7 +39,7 @@ TypeScript throughout, as an npm-workspaces monorepo:
 
 | Package | |
 |---|---|
-| `packages/server` | Fastify, PostgreSQL (`pg`, `node-pg-migrate`), Redis (`ioredis`, BullMQ), Zod |
+| `packages/server` | Fastify, PostgreSQL (`pg`, `node-pg-migrate`), Redis (`ioredis`), Zod |
 | `packages/client` | React, React Router, Vite, `vite-plugin-pwa`, IndexedDB |
 | `packages/shared` | Types and logic shared by both |
 

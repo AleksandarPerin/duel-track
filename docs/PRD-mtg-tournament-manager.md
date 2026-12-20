@@ -686,7 +686,7 @@ CREATE INDEX idx_audit_tournament ON audit_log(tournament_id, created_at DESC);
 **Scalability strategy:**
 - Standings materialised in the `standings` table after each round advances; no real-time tiebreaker recalculation on read.
 - Redis pub/sub decouples WebSocket broadcast from the API response path.
-- Pairing computation is CPU-bound; offloaded to a worker process / job queue (BullMQ) to avoid blocking the Node.js event loop.
+- Pairing computation is CPU-bound; offloaded to a worker process / job queue (BullMQ; planned, not built: pairing currently runs in the server process) to avoid blocking the Node.js event loop.
 - Static assets served via CDN; SPA shell cached aggressively.
 - Horizontal scaling of API tier via load balancer; PostgreSQL connection pooling via PgBouncer.
 - The `results` table is separated from `pairings` so that result edits do not mutate pairing rows, keeping the audit log clean and preventing partial-write ambiguity.
