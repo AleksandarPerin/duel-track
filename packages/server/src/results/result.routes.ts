@@ -47,7 +47,7 @@ const ResultInputSchema = z.object({
       ? p1 === 1 && p2 === 1 && gd === 1
     : false;
   if (!valid) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Game counts are inconsistent with outcome' });
+    ctx.addIssue({ code: 'custom', message: 'Game counts are inconsistent with outcome' });
   }
 });
 
@@ -75,7 +75,7 @@ const resultRoutes: FastifyPluginAsync = async (fastify) => {
 
         const parsed = ResultInputSchema.safeParse(request.body);
         if (!parsed.success) {
-          return reply.code(400).send({ error: 'INVALID_BODY', details: parsed.error.flatten() });
+          return reply.code(400).send({ error: 'INVALID_BODY', details: z.flattenError(parsed.error) });
         }
 
         const user = request.user!;

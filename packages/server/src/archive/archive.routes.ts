@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { FastifyPluginAsync } from 'fastify';
 import { SearchArchiveQuerySchema } from './archive.schemas';
 import { searchArchive } from './archive.service';
@@ -22,7 +23,7 @@ const archiveRoutes: FastifyPluginAsync = async (fastify) => {
     handler: async (request, reply) => {
       const parsed = SearchArchiveQuerySchema.safeParse(request.query);
       if (!parsed.success) {
-        return reply.code(400).send({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() });
+        return reply.code(400).send({ error: 'VALIDATION_ERROR', details: z.flattenError(parsed.error) });
       }
       const result = await searchArchive(parsed.data);
       return reply.header('Cache-Control', PUBLIC_CACHE).send(result);

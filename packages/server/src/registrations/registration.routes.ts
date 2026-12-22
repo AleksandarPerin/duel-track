@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { authenticate } from '../middleware/authenticate';
 import { AppError } from '../errors/AppError';
@@ -98,7 +99,7 @@ const registrationRoutes: FastifyPluginAsync = async (fastify) => {
 
         const parsed = DecideRegistrationSchema.safeParse(request.body);
         if (!parsed.success) {
-          return reply.code(400).send({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() });
+          return reply.code(400).send({ error: 'VALIDATION_ERROR', details: z.flattenError(parsed.error) });
         }
 
         const user = request.user!;

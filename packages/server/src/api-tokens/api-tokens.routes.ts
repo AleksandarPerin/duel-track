@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { FastifyPluginAsync } from 'fastify';
 import { authenticate } from '../middleware/authenticate';
 import { AppError } from '../errors/AppError';
@@ -24,7 +25,7 @@ const apiTokensRoutes: FastifyPluginAsync = async (fastify) => {
     handler: async (request, reply) => {
       const parsed = CreateApiTokenSchema.safeParse(request.body);
       if (!parsed.success) {
-        return reply.code(400).send({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() });
+        return reply.code(400).send({ error: 'VALIDATION_ERROR', details: z.flattenError(parsed.error) });
       }
       const result = await createApiToken(request.user!.id, parsed.data.label);
       return reply.code(201).send(result);
