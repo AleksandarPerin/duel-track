@@ -23,20 +23,20 @@ describe('signUpErrorMessage', () => {
   });
 
   it('states the password length rule for any other password problem', () => {
-    expect(signUpErrorMessage(validation({ password: ['String must contain at least 8 character(s)'] }))).toBe(
+    expect(signUpErrorMessage(validation({ password: ['Too small: expected string to have >=8 characters'] }))).toBe(
       'Password must be 8 to 128 characters.',
     );
   });
 
   it('names the email and name fields', () => {
-    expect(signUpErrorMessage(validation({ email: ['Invalid email'] }))).toBe('Enter a valid email address.');
-    expect(signUpErrorMessage(validation({ display_name: ['Required'] }))).toBe(
+    expect(signUpErrorMessage(validation({ email: ['Invalid email address'] }))).toBe('Enter a valid email address.');
+    expect(signUpErrorMessage(validation({ display_name: ['Invalid input: expected string, received undefined'] }))).toBe(
       'Enter your name (up to 100 characters).',
     );
   });
 
   it('lists every field that is wrong', () => {
-    expect(signUpErrorMessage(validation({ email: ['Invalid email'], password: ['Password is too common'] }))).toBe(
+    expect(signUpErrorMessage(validation({ email: ['Invalid email address'], password: ['Password is too common'] }))).toBe(
       'Enter a valid email address. That password is too common. Choose a different one.',
     );
   });

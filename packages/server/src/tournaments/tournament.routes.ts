@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { authenticate } from '../middleware/authenticate';
 import { writeAuditLog } from '../audit/audit.service';
@@ -83,7 +84,7 @@ const tournamentRoutes: FastifyPluginAsync = async (fastify) => {
     handler: async (request, reply) => {
       const parsed = CreateTournamentSchema.safeParse(request.body);
       if (!parsed.success) {
-        return reply.code(400).send({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() });
+        return reply.code(400).send({ error: 'VALIDATION_ERROR', details: z.flattenError(parsed.error) });
       }
 
       const user = request.user!;
@@ -126,7 +127,7 @@ const tournamentRoutes: FastifyPluginAsync = async (fastify) => {
 
       const parsed = UpdateTournamentSchema.safeParse(request.body);
       if (!parsed.success) {
-        return reply.code(400).send({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() });
+        return reply.code(400).send({ error: 'VALIDATION_ERROR', details: z.flattenError(parsed.error) });
       }
 
       const user = request.user!;
@@ -196,7 +197,7 @@ const tournamentRoutes: FastifyPluginAsync = async (fastify) => {
 
       const parsed = AddPlayerSchema.safeParse(request.body);
       if (!parsed.success) {
-        return reply.code(400).send({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() });
+        return reply.code(400).send({ error: 'VALIDATION_ERROR', details: z.flattenError(parsed.error) });
       }
 
       const user = request.user!;
@@ -263,7 +264,7 @@ const tournamentRoutes: FastifyPluginAsync = async (fastify) => {
 
       const parsed = DropPlayerSchema.safeParse(request.body ?? {});
       if (!parsed.success) {
-        return reply.code(400).send({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() });
+        return reply.code(400).send({ error: 'VALIDATION_ERROR', details: z.flattenError(parsed.error) });
       }
 
       const user = request.user!;
@@ -298,7 +299,7 @@ const tournamentRoutes: FastifyPluginAsync = async (fastify) => {
 
       const parsed = ReorderSeedsSchema.safeParse(request.body);
       if (!parsed.success) {
-        return reply.code(400).send({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() });
+        return reply.code(400).send({ error: 'VALIDATION_ERROR', details: z.flattenError(parsed.error) });
       }
 
       const user = request.user!;
