@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { pool } from '../db/pool';
 import { optionalAuthenticate } from '../middleware/authenticate';
@@ -467,7 +468,7 @@ const publicRoutes: FastifyPluginAsync = async (fastify) => {
 
       const parsed = SubmitRegistrationSchema.safeParse(request.body);
       if (!parsed.success) {
-        return reply.code(400).send({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() });
+        return reply.code(400).send({ error: 'VALIDATION_ERROR', details: z.flattenError(parsed.error) });
       }
 
       const actor = request.user ? { userId: request.user.id } : null;

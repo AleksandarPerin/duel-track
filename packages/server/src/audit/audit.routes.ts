@@ -39,7 +39,7 @@ const auditRoutes: FastifyPluginAsync = async (fastify) => {
 
       const query = AuditQuerySchema.safeParse(request.query);
       if (!query.success) {
-        return reply.code(400).send({ error: 'VALIDATION_ERROR', details: query.error.flatten() });
+        return reply.code(400).send({ error: 'VALIDATION_ERROR', details: z.flattenError(query.error) });
       }
 
       try {

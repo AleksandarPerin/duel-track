@@ -23,7 +23,7 @@ function fieldMessages(details: unknown): string[] {
 }
 
 // Error shapes are the server's: auth.routes.ts (EMAIL_TAKEN 409,
-// VALIDATION_ERROR 400 with zod's flatten() details) and app.ts's error
+// VALIDATION_ERROR 400 with z.flattenError() details) and app.ts's error
 // handler, which passes @fastify/rate-limit's 429 through.
 export function signUpErrorMessage(err: unknown): string {
   if (!(err instanceof ApiError)) return 'Could not reach DuelTrack. Check your connection and try again.';

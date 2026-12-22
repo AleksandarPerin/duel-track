@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { FastifyPluginAsync } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { randomBytes } from 'node:crypto';
@@ -93,7 +94,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
       if (!parsed.success) {
         return reply.code(400).send({
           error: 'VALIDATION_ERROR',
-          details: parsed.error.flatten(),
+          details: z.flattenError(parsed.error),
         });
       }
 
@@ -123,7 +124,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
       if (!parsed.success) {
         return reply.code(400).send({
           error: 'VALIDATION_ERROR',
-          details: parsed.error.flatten(),
+          details: z.flattenError(parsed.error),
         });
       }
 
