@@ -70,6 +70,7 @@ describe('correctionErrorMessage', () => {
     ['RESULT_LOCKED', 'top cut has started'],
     ['WINNER_DROPPED', 'has dropped'],
     ['FORBIDDEN', 'only the organizer'],
+    ['FORBIDDEN', 'no longer a judge'],
     ['REASON_REQUIRED', 'closed'],
   ])('explains %s', (code, text) => {
     expect(correctionErrorMessage(code, 409)).toContain(text);

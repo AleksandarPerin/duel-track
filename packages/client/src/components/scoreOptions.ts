@@ -91,7 +91,7 @@ export function correctionErrorMessage(code: string | undefined, status?: number
     case 'REASON_REQUIRED':
       return 'The round has been closed, so a reason is needed. Refresh the page and try again.';
     case 'FORBIDDEN':
-      return 'You can’t correct this result: once a round is closed only the organizer can, and a judge can’t correct their own match.';
+      return 'You can’t correct this result. Either you’re no longer a judge here, the round is closed (then only the organizer can), or it’s your own match.';
     default:
       return resultErrorMessage(code, status);
   }

@@ -11,6 +11,7 @@ describe('isSafeRedirect', () => {
     '/account',
     '/tournaments/new',
     '/t/0b6c3d7e-1111-4222-8333-944455556666/players',
+    '/t/0b6c3d7e-1111-4222-8333-944455556666/judges',
     '/t/0b6c3d7e-1111-4222-8333-944455556666/r/3',
     '/t/0b6c3d7e-1111-4222-8333-944455556666/audit',
     `/register/${TOKEN}`,
