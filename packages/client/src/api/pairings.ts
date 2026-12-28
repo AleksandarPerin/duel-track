@@ -7,6 +7,8 @@ export interface PairingsResponse {
   // Whether the caller organizes this tournament — gates organizer-only
   // controls on the round page; the server still checks every action.
   viewer_is_organizer: boolean;
+  // The tournament's latest round: rounds 1 to this one can be opened.
+  current_round: number;
   // Whether the caller may correct results already entered in this round.
   results_correctable: boolean;
   // Closing this round starts the top cut, which makes Swiss results final.

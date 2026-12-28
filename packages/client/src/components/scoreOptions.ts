@@ -28,14 +28,30 @@ export function buildScoreOptions(player1Name: string, player2Name: string): Sco
   ];
 }
 
+export function sameScore(a: ResultInput, b: ResultInput): boolean {
+  return (
+    a.outcome === b.outcome && a.player1_game_wins === b.player1_game_wins && a.player2_game_wins === b.player2_game_wins
+  );
+}
+
 export function scoreOptionFor(options: ScoreOption[], result: ResultInput | null | undefined): ScoreOption | undefined {
   if (!result) return undefined;
-  return options.find(
-    ({ input }) =>
-      input.outcome === result.outcome &&
-      input.player1_game_wins === result.player1_game_wins &&
-      input.player2_game_wins === result.player2_game_wins,
-  );
+  return options.find(({ input }) => sameScore(input, result));
+}
+
+// The warning when a different score than `entered` is recorded, or null when
+// both are the same. Says only what is known: the recorded one may be someone
+// else's entry or the organizer's correction of this one.
+export function conflictMessage(
+  options: ScoreOption[],
+  recorded: ResultInput,
+  entered: ResultInput | undefined,
+  canCorrect: boolean,
+): string | null {
+  const [theirs, mine] = [scoreOptionFor(options, recorded), scoreOptionFor(options, entered)];
+  if (!theirs || !mine || theirs.key === mine.key) return null;
+  const next = canCorrect ? 'Check with the players, and correct it if it is wrong.' : 'Check with the players and tell the organizer if it is wrong.';
+  return `The recorded result is ${theirs.label}. You entered ${mine.label}. ${next}`;
 }
 
 // refreshed: whether the page could re-read the round afterwards.

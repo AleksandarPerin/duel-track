@@ -56,7 +56,13 @@ export async function submitRegistration(
     if (existingJudge[0]) {
       throw new AppError('INVALID_REGISTRATION', 'A judge for this tournament cannot self-register as a player');
     }
+  }
 
+  // A name means registering that person (a friend, say) as a guest, also
+  // when signed in; without one, the signed-in user registers themselves.
+  // The organizer and judges are refused above either way: the name could be
+  // their own.
+  if (actor && !guest.guest_name) {
     const { rows: existingPlayer } = await pool.query(
       'SELECT id FROM tournament_players WHERE tournament_id = $1 AND user_id = $2',
       [tournament.id, actor.userId],

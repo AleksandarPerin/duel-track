@@ -1,3 +1,5 @@
+import { renewSession } from './renewSession';
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -112,6 +114,8 @@ export async function apiRequest<T>(
     cache?: RequestCache;
     // internal: set on the single automatic retry after a stale CSRF token
     csrfRetried?: boolean;
+    // internal: set on the single automatic retry after renewing the session
+    renewed?: boolean;
   } = {},
 ): Promise<T> {
   const method = opts.method ?? 'GET';
@@ -136,6 +140,11 @@ export async function apiRequest<T>(
     cache: opts.cache,
   });
 
+  // Usually just the 15-minute access token running out. Not for /auth/*,
+  // where a 401 means wrong credentials.
+  if (res.status === 401 && !opts.renewed && !path.startsWith('/auth/') && (await renewSession())) {
+    return apiRequest<T>(path, { ...opts, renewed: true });
+  }
   if (res.status === 401 && !opts.skipAuthRedirect) {
     // Fine for direct, user-initiated requests (page loads, login-gated
     // fetches) — the offline sync queue deliberately bypasses this by using

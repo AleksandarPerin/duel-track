@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import type { Result, Standing, TournamentPlayerView } from '@dueltrack/shared';
+import type { Result, ResultInput, Standing, TournamentPlayerView } from '@dueltrack/shared';
 import { getPairings, PairingsResponse } from '../api/pairings';
+import { useConflicts } from './useConflicts';
 import { type CacheFallback, cacheBannerText, loadPlayersWithFallback, loadStandingsWithFallback } from './roundData';
 import { ApiError } from '../api/client';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
@@ -12,6 +13,7 @@ import { RoundTimer } from '../components/RoundTimer';
 import { PublishStandings } from '../components/PublishStandings';
 import { renderResultCell } from '../components/ResultEntry';
 import { AdvanceRound } from '../components/AdvanceRound';
+import { TournamentNav } from '../components/TournamentNav';
 import type { AdvanceRoundResponse } from '../api/pairings';
 
 export function RoundPage() {
@@ -51,6 +53,7 @@ export function RoundPage() {
   const [cacheBanner, setCacheBanner] = useState<string | null>(null);
   const [queuedStatus, setQueuedStatus] = useState<Map<string, QueuedStatusEntry>>(new Map());
   const queuedStatusRef = useRef<Map<string, QueuedStatusEntry>>(new Map());
+  const conflicts = useConflicts(tournamentId, pairingsData?.pairings, queuedStatus);
 
   // Reflects results queued while offline (including ones queued on a prior
   // visit, before this page ever loaded) and keeps that view live as
@@ -65,7 +68,12 @@ export function RoundPage() {
         // was deleted by flushQueue() after a successful sync (the only path
         // that deletes rather than updating status) — reflect it as entered
         // rather than falling through to showing the entry form again.
-        const resolved = [...queuedStatusRef.current.keys()].filter((id) => !status.has(id));
+        // One the server refused as already recorded has a result as well; the
+        // record stays, so that its row can show both scores.
+        const resolved = [
+          ...[...queuedStatusRef.current.keys()].filter((id) => !status.has(id)),
+          ...[...status].filter(([, q]) => q.status === 'conflict' && !q.otherUser).map(([id]) => id),
+        ];
         if (resolved.length > 0) {
           setEnteredPairingIds((prev) => {
             const next = new Set(prev);
@@ -180,7 +188,8 @@ export function RoundPage() {
     );
   }
 
-  function handleSubmitted(pairingId: string, result?: Result) {
+  function handleSubmitted(pairingId: string, result: Result | undefined, entered: ResultInput) {
+    if (!result) conflicts.add(pairingId, entered);
     setEnteredPairingIds((prev) => new Set(prev).add(pairingId));
     // From the reply, not a re-read: someone entering a whole round's results
     // would use up their pairings rate limit.
@@ -215,7 +224,10 @@ export function RoundPage() {
   async function refreshAfterCorrection(pairingId: string, corrected?: Result): Promise<boolean> {
     if (shownRound.current !== `${tournamentId}/${roundNum}` || !tournamentId) return false;
     const gen = ++generation.current;
-    if (corrected) showResult(pairingId, corrected);
+    if (corrected) {
+      showResult(pairingId, corrected);
+      conflicts.settle(pairingId);
+    }
     try {
       const [fresh, freshStandings] = await Promise.all([
         getPairings(tournamentId, roundNum),
@@ -316,6 +328,12 @@ export function RoundPage() {
     <>
       <AppHeader />
       <main className="page">
+        <TournamentNav
+          tournamentId={tournamentId}
+          roundNumber={roundNum}
+          currentRound={pairingsData.current_round}
+          isOrganizer={pairingsData.viewer_is_organizer}
+        />
         <h1>
           Round {pairingsData.round.round_number} — {pairingsData.round.phase} ({pairingsData.round.status})
         </h1>
@@ -364,22 +382,22 @@ export function RoundPage() {
         <section>
           <h2>Pairings</h2>
           <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Table</th>
-                  <th>Player 1</th>
-                  <th>Player 2</th>
-                  <th>Result</th>
+            <table className="pairings-table" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader">Table</th>
+                  <th role="columnheader">Player 1</th>
+                  <th role="columnheader">Player 2</th>
+                  <th role="columnheader">Result</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {pairingsData.pairings.map((pairing) => (
-                  <tr key={pairing.id}>
-                    <td>{pairing.table_number}</td>
-                    <td>{nameFor(pairing.player1_id)}</td>
-                    <td>{pairing.is_bye ? 'BYE' : nameFor(pairing.player2_id)}</td>
-                    <td>
+                  <tr key={pairing.id} role="row">
+                    <td role="cell">{pairing.table_number}</td>
+                    <td role="cell">{nameFor(pairing.player1_id)}</td>
+                    <td role="cell">{pairing.is_bye ? 'BYE' : nameFor(pairing.player2_id)}</td>
+                    <td role="cell">
                       {pairing.is_bye
                         ? '—'
                         : renderResultCell({
@@ -388,8 +406,10 @@ export function RoundPage() {
                             player1Name: nameFor(pairing.player1_id),
                             player2Name: nameFor(pairing.player2_id),
                             entered: enteredPairingIds.has(pairing.id),
+                            attempted: conflicts.entered(pairing.id),
                             queuedStatus: queuedStatus.get(pairing.id),
-                            onSubmitted: (result) => handleSubmitted(pairing.id, result),
+                            onConflictSettled: () => conflicts.settle(pairing.id),
+                            onSubmitted: (result, entered) => handleSubmitted(pairing.id, result, entered),
                             correction: {
                               allowed: pairingsData.results_correctable,
                               phase: pairingsData.round.phase,

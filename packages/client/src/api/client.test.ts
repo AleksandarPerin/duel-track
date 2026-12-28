@@ -45,6 +45,9 @@ describe('apiRequest', () => {
   let calls: { url: string; init: RequestInit }[];
   let replies: Response[];
   let csrfFetches: number;
+  let renewals: number;
+  // The server's answer to a session renewal.
+  let renewal: () => Promise<Response>;
 
   async function load() {
     vi.resetModules();
@@ -60,7 +63,10 @@ describe('apiRequest', () => {
     calls = [];
     replies = [];
     csrfFetches = 0;
+    renewals = 0;
+    renewal = async () => new Response('{}', { status: 401 });
     vi.stubGlobal('window', { location: { pathname: '/t/x/r/1', assign } });
+    stubStorage({ 'dueltrack:sessionUserId': 'judge-a' });
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init: RequestInit = {}) => {
@@ -68,11 +74,19 @@ describe('apiRequest', () => {
           csrfFetches++;
           return new Response(JSON.stringify({ csrfToken: `t${csrfFetches}` }), { status: 200 });
         }
+        if (url === '/api/auth/refresh') {
+          renewals++;
+          return renewal();
+        }
         calls.push({ url, init });
         return replies.shift() ?? new Response('{}', { status: 200 });
       }),
     );
   });
+
+  function stubStorage(entries: Record<string, string>) {
+    vi.stubGlobal('localStorage', { getItem: (k: string) => entries[k] ?? null });
+  }
 
   const header = (i: number, name: string) => (calls[i].init.headers as Record<string, string>)[name];
 
@@ -117,6 +131,57 @@ describe('apiRequest', () => {
       code: 'INVALID_CREDENTIALS',
     });
     expect(assign).not.toHaveBeenCalled();
+    expect(renewals).toBe(0);
+  });
+
+  it('renews an expired session once for requests that fail together, and repeats them', async () => {
+    const { apiRequest } = await load();
+    renewal = async () => new Response('{"ok":true}', { status: 200 });
+    reply(401);
+    reply(401);
+    reply(200, { n: 1 });
+    reply(200, { n: 2 });
+    await expect(Promise.all([apiRequest('/a'), apiRequest('/b')])).resolves.toEqual([{ n: 1 }, { n: 2 }]);
+    expect(renewals).toBe(1);
+    expect(calls.map((c) => c.url)).toEqual(['/api/a', '/api/b', '/api/a', '/api/b']);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('goes to sign-in, not round in circles, when a renewed session is still refused', async () => {
+    const { apiRequest } = await load();
+    renewal = async () => new Response('{"ok":true}', { status: 200 });
+    reply(401);
+    reply(401);
+    await expect(apiRequest('/things')).rejects.toMatchObject({ status: 401 });
+    expect(renewals).toBe(1);
+    expect(assign).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['cannot be reached', async () => { throw new TypeError('Failed to fetch'); }],
+    ['is busy', async () => new Response('{}', { status: 429 })],
+  ])('reports a failed connection, not a sign-out, when the server %s for the renewal', async (_what, answer) => {
+    const { apiRequest, ApiError } = await load();
+    renewal = answer;
+    reply(401);
+    const err = await apiRequest('/things').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(ApiError);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  // Venue phones are shared: the refresh cookie may be the last person's.
+  it.each([
+    ['whose sign-out has yet to reach the server', { 'dueltrack:sessionUserId': 'judge-a', 'dueltrack:pendingLogout': '1' }],
+    ['when nobody is signed in here', {}],
+  ])('never revives the session of someone %s', async (_who, storage) => {
+    stubStorage(storage);
+    const { apiRequest } = await load();
+    renewal = async () => new Response('{"ok":true}', { status: 200 });
+    reply(401);
+    await expect(apiRequest('/things')).rejects.toMatchObject({ status: 401 });
+    expect(renewals).toBe(0);
+    expect(assign).toHaveBeenCalledTimes(1);
   });
 
   it('sends no Content-Type on a bodyless POST (Fastify 400s on an empty JSON body)', async () => {

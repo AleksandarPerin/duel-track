@@ -125,7 +125,7 @@ test('a player from a tournament sign-up link who creates an account returns to 
 
   await expect(page).toHaveURL(new RegExp(`/register/${token}\\?signedIn=1$`));
   await expect(page.getByRole('heading', { name })).toBeVisible();
-  await expect(page.getByText('Signed in — leave the name field blank')).toBeVisible();
+  await expect(page.getByText('You’re signed in as')).toBeVisible();
 });
 
 test('the sign-in link on the sign-up page keeps the way back to the tournament', async ({ page, request }) => {

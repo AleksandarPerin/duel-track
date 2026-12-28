@@ -1,5 +1,6 @@
 import type { UserRole } from '@dueltrack/shared';
 import { apiRequest, fetchWithTimeout } from './client';
+import { PENDING_LOGOUT_KEY } from './renewSession';
 
 export interface LoginResponse {
   id: string;
@@ -41,7 +42,6 @@ export function logout(): Promise<void> {
 // completePendingLogout() on the next load or before the next sign-in.
 // Raw fetch: /auth/logout needs no CSRF token, and there's no page left to
 // handle a response on.
-const PENDING_LOGOUT_KEY = 'dueltrack:pendingLogout';
 
 function setPendingLogout(pending: boolean): void {
   try {

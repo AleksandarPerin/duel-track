@@ -32,6 +32,8 @@ let requests: { pairingId: string; init: RequestInit }[];
 let csrfFetches: number;
 // Runs while the CSRF token is being fetched (before the POST it precedes).
 let onCsrfFetch: (() => void) | null;
+// The server's answer to a session renewal.
+let onRenew: () => Response;
 let assign: ReturnType<typeof vi.fn>;
 let location: { pathname: string; search: string; assign: typeof assign };
 
@@ -58,6 +60,7 @@ beforeEach(async () => {
   requests = [];
   csrfFetches = 0;
   onCsrfFetch = null;
+  onRenew = () => json(401, {});
   assign = vi.fn();
   location = { pathname: `/t/${T}/r/1`, search: '', assign };
   const storage = new Map<string, string>();
@@ -70,6 +73,7 @@ beforeEach(async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (url === '/api/auth/refresh') return onRenew();
       if (url === '/api/auth/csrf') {
         csrfFetches++;
         onCsrfFetch?.();
@@ -148,6 +152,35 @@ describe('flushQueue — expired session (M2)', () => {
     for (const id of ['r1', 'r2', 'r3']) expect((await get(id))?.status).toBe('auth-required');
     expect(assign).toHaveBeenCalledTimes(1);
     expect(assign).toHaveBeenCalledWith(`/login?redirect=${encodeURIComponent(`/t/${T}/r/1`)}`);
+  });
+
+  it('renews an expired session and sends everything, without a redirect', async () => {
+    await put({ id: 'r1', pairingId: 'p1', userId: 'judge-a', createdAt: 1 });
+    await put({ id: 'r2', pairingId: 'p2', userId: 'judge-a', createdAt: 2 });
+    replies.set('p1', { status: 401 });
+    onRenew = () => { replies.delete('p1'); return json(200, {}); };
+    await flushQueue();
+    expect(posted).toEqual(['p1', 'p1', 'p2']);
+    expect([await get('r1'), await get('r2')]).toEqual([undefined, undefined]);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('does not send a result under another judge who signed in during the renewal', async () => {
+    await put({ id: 'r1', pairingId: 'p1', userId: 'judge-a' });
+    replies.set('p1', { status: 401 });
+    onRenew = () => { setSessionUserId('judge-b'); return json(200, {}); };
+    await flushQueue();
+    expect(posted).toEqual(['p1']);
+    expect((await get('r1'))?.status).toBe('pending');
+  });
+
+  it('keeps results queued when the renewal cannot reach the server', async () => {
+    await put({ id: 'r1', pairingId: 'p1', userId: 'judge-a' });
+    replies.set('p1', { status: 401 });
+    onRenew = () => { throw new TypeError('Failed to fetch'); };
+    await flushQueue();
+    expect((await get('r1'))?.status).toBe('pending');
+    expect(assign).not.toHaveBeenCalled();
   });
 
   it('never reloads the login page itself (would wipe the form and its ?redirect)', async () => {

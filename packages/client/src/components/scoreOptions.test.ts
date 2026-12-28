@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildScoreOptions, correctedMessage, correctionErrorMessage, scoreOptionFor } from './scoreOptions';
+import { buildScoreOptions, correctedMessage, correctionErrorMessage, scoreOptionFor, conflictMessage } from './scoreOptions';
 
 const options = buildScoreOptions('Ann', 'Ben');
 
@@ -47,5 +47,22 @@ describe('correctionErrorMessage', () => {
   });
   it('falls back to the wording used for entering results', () => {
     expect(correctionErrorMessage('X', 429)).toContain('Too many submissions');
+  });
+});
+
+describe('conflictMessage', () => {
+  const options = buildScoreOptions('Ann', 'Ben');
+  const score = (key: string) => options.find((o) => o.key === key)!.input;
+
+  it('names both scores when they differ, and who can fix it', () => {
+    expect(conflictMessage(options, score('p1-2-0'), score('p2-2-1'), true)).toBe(
+      'The recorded result is Ann wins 2–0. You entered Ben wins 2–1. Check with the players, and correct it if it is wrong.',
+    );
+    expect(conflictMessage(options, score('p1-2-0'), score('p1-2-1'), false)).toContain('tell the organizer');
+  });
+
+  it('says nothing for the same score, or when nothing was entered here', () => {
+    expect(conflictMessage(options, score('draw'), score('draw'), true)).toBeNull();
+    expect(conflictMessage(options, score('draw'), undefined, true)).toBeNull();
   });
 });

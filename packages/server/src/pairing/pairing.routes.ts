@@ -262,6 +262,7 @@ const pairingRoutes: FastifyPluginAsync = async (fastify) => {
           return reply.send({
             ...data,
             viewer_is_organizer: isOrganizer,
+            current_round: tournament.current_round,
             results_correctable: correctable,
             closing_starts_top_cut: data.round.status === 'active' && data.round.phase === 'swiss'
               && rn >= tournament.total_rounds && tournament.top_cut > 0,

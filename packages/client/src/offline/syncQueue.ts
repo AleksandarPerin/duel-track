@@ -7,6 +7,7 @@ import {
   REQUEST_TIMEOUT_MS,
   resetCsrfToken,
 } from '../api/client';
+import { RENEW_TIMEOUT_MS, renewSession } from '../api/renewSession';
 import { resultErrorMessage } from '../api/resultErrors';
 import { getSessionUserId } from '../api/sessionUser';
 import { classifySyncAttempt } from './classify';
@@ -25,8 +26,8 @@ export function notifyQueueUpdated(): void {
 // ones may still be in flight in another tab — reclaiming those sent the
 // same result twice and let the loser's 409 re-create a record the winner
 // had already deleted. Covers the longest a live attempt can take: a CSRF
-// prime (CSRF_PRIME_TIMEOUT_MS) plus the POST (REQUEST_TIMEOUT_MS), with margin.
-export const STALE_SYNCING_MS = CSRF_PRIME_TIMEOUT_MS + REQUEST_TIMEOUT_MS + 15_000;
+// prime, the POST, renewing an expired session and the POST again, with margin.
+export const STALE_SYNCING_MS = CSRF_PRIME_TIMEOUT_MS + 2 * REQUEST_TIMEOUT_MS + RENEW_TIMEOUT_MS + 15_000;
 
 // A CSRF rejection is normally cleared by re-priming the token, so it's
 // retried — but one that never clears (e.g. the _csrf cookie is blocked)
@@ -46,6 +47,7 @@ function isSendableBy(record: QueuedResult, userId: string | null): boolean {
 export interface QueuedStatusEntry {
   status: QueuedResultStatus;
   failureReason?: string; // present when status === 'failed' — e.g. distinguishes a conflict from a plain rejection
+  entered: ResultInput;
   // Queued by a different user on this device: it won't be sent until they
   // sign in here again, so the UI says so and offers re-entry.
   otherUser: boolean;
@@ -63,6 +65,7 @@ export async function getQueuedStatusForTournament(
       byPairing.set(record.pairingId, {
         status: record.status,
         failureReason: record.failureReason,
+        entered: record.body,
         otherUser: !isSendableBy(record, userId),
       });
     }
@@ -198,12 +201,18 @@ async function attemptSubmit(
     // Raw fetch, not apiRequest — apiRequest auto-redirects to /login on 401,
     // which would yank the judge off the round page mid-flush. Here a 401
     // needs to be classified and the *queue* decides what happens next.
-    const res = await fetchWithTimeout(`/api/tournaments/${record.tournamentId}/pairings/${record.pairingId}/result`, {
-      method: 'POST',
-      credentials: 'include',
-      headers,
-      body: JSON.stringify(record.body),
-    });
+    const send = () =>
+      fetchWithTimeout(`/api/tournaments/${record.tournamentId}/pairings/${record.pairingId}/result`, {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify(record.body),
+      });
+    let res = await send();
+    if (res.status === 401 && (await renewSession())) {
+      if (!sessionUnchanged()) return { skipped: true };
+      res = await send();
+    }
     if (res.ok) return { threw: false, status: res.status };
     const errorBody = await res.json().catch(() => ({}));
     // classify treats this as retry-later; drop the rejected token so the

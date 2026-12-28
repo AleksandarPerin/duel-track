@@ -1,8 +1,9 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import type { PublicTournamentInfo } from '@dueltrack/shared';
 import { getPublicTournamentInfo, submitRegistration } from '../api/publicRegistration';
 import { ApiError } from '../api/client';
+import { getSessionUserId, getSessionUserName } from '../api/sessionUser';
 
 const TOKEN_RE = /^[0-9a-f]{64}$/i;
 
@@ -12,7 +13,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   ALREADY_PLAYER: "You're already registered for this tournament.",
   ALREADY_REGISTERED: 'You already have a pending or approved registration for this tournament.',
   GUEST_NAME_REQUIRED: 'Enter your name to register as a guest.',
-  INVALID_REGISTRATION: "You can't register for this tournament.",
+  INVALID_REGISTRATION: "The organizer and judges of this tournament can't register through this link. The organizer can add players on the Players page.",
+  SESSION_ENDED: 'Your session has ended. Sign in again to register yourself, or enter a name to register as a guest.',
   IDEMPOTENCY_KEY_REUSED: 'Something went wrong with this form — reload the page and register again.',
 };
 
@@ -23,7 +25,6 @@ function errorMessageFor(err: unknown): string {
 
 export function RegisterPage() {
   const { token } = useParams<{ token: string }>();
-  const [searchParams] = useSearchParams();
   const [info, setInfo] = useState<PublicTournamentInfo | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [guestName, setGuestName] = useState('');
@@ -36,7 +37,9 @@ export function RegisterPage() {
   // a changed name/email is a different submission and gets a fresh key.
   const submission = useRef<{ key: string; name: string; email: string } | null>(null);
 
-  const justSignedIn = searchParams.get('signedIn') === '1';
+  const [sessionEnded, setSessionEnded] = useState(false);
+  const signedIn = !sessionEnded && getSessionUserId() !== null;
+  const accountName = getSessionUserName();
 
   useEffect(() => {
     if (!token || !TOKEN_RE.test(token)) {
@@ -70,6 +73,7 @@ export function RegisterPage() {
       await submitRegistration(token, { guestName, guestEmail, idempotencyKey: submission.current.key });
       setSubmitted(true);
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'SESSION_ENDED') setSessionEnded(true);
       setSubmitError(errorMessageFor(err));
     } finally {
       setSubmitting(false);
@@ -128,8 +132,11 @@ export function RegisterPage() {
           </>
         ) : (
           <>
-            {justSignedIn && (
-              <p role="status">Signed in — leave the name field blank to register under your account.</p>
+            {signedIn && (
+              <p role="status">
+                You’re signed in{accountName ? ` as ${accountName}` : ''}. Leave the name blank to register yourself, or
+                enter a name to register someone else.
+              </p>
             )}
             <form onSubmit={handleSubmit}>
               <label htmlFor="guestName">Name</label>
@@ -138,7 +145,7 @@ export function RegisterPage() {
                 type="text"
                 value={guestName}
                 onChange={(e) => setGuestName(e.target.value)}
-                placeholder={justSignedIn ? 'Leave blank to use your account name' : 'Your name'}
+                placeholder={signedIn ? 'Blank to register yourself' : 'Your name'}
               />
               <label htmlFor="guestEmail">Email (optional)</label>
               <input
@@ -152,7 +159,7 @@ export function RegisterPage() {
                 {submitting ? 'Submitting…' : 'Register'}
               </button>
             </form>
-            {!justSignedIn && (
+            {!signedIn && (
               <p className="auth-card__footnote">
                 Already have an account?{' '}
                 <Link to={`/login?redirect=${encodeURIComponent(`/register/${token}?signedIn=1`)}`}>Sign in</Link>{' '}

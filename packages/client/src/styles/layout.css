@@ -42,3 +42,73 @@
   max-width: 16rem;
   white-space: normal;
 }
+
+/* Links between a tournament's rounds and its players. */
+.tournament-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.tournament-nav [aria-current='page'] {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+/* On a phone each pairing is a card: table number and both players, with the
+   result form at full width below, instead of a row wider than the screen.
+   (The elements carry explicit table roles, which display: grid can drop.) */
+@media (max-width: 40rem) {
+  .pairings-table,
+  .pairings-table tbody {
+    display: block;
+  }
+
+  .pairings-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .pairings-table tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-1, 0.25rem) var(--space-3);
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .pairings-table td {
+    padding: 0;
+    border-bottom: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .pairings-table td:first-child {
+    grid-row: span 2;
+    min-width: 2ch;
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  .pairings-table td:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .pairings-table select,
+  .pairings-table form {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+/* Live regions stay mounted so that their messages are announced; without a
+   message they take no room. */
+[role='status']:empty {
+  padding: 0;
+}

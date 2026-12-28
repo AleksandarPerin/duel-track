@@ -447,7 +447,8 @@ const publicRoutes: FastifyPluginAsync = async (fastify) => {
 
   // Self-registration submission. optionalAuthenticate populates request.user
   // when a valid session cookie is present but never rejects the request —
-  // logged-in callers register as themselves, anonymous callers as a guest.
+  // logged-in callers register as themselves, or a friend by name; anonymous
+  // callers register as a guest.
   fastify.post<{ Params: { token: string }; Body: unknown }>('/register/:token', {
     // A DB write open to anyone: the stricter limit of the sign-up routes, since
     // PUBLIC_RATE_LIMIT would let one address flood the approval queue.
