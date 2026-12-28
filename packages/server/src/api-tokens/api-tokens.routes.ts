@@ -5,11 +5,12 @@ import { AppError } from '../errors/AppError';
 import { CreateApiTokenSchema } from './api-tokens.schemas';
 import { UUIDParamSchema } from '../tournaments/tournament.schemas';
 import { createApiToken, listApiTokens, revokeApiToken } from './api-tokens.service';
+import { perUser } from '../middleware/rateLimits';
 
-const API_TOKEN_RATE_LIMIT = {
+const API_TOKEN_RATE_LIMIT = perUser({
   max: Number(process.env.API_TOKEN_RATE_LIMIT_MAX ?? 30),
   timeWindow: Number(process.env.API_TOKEN_RATE_LIMIT_WINDOW_MS ?? 60_000),
-};
+});
 
 function parseId(value: string): string | null {
   const result = UUIDParamSchema.safeParse(value);

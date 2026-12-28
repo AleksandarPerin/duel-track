@@ -6,6 +6,7 @@ import { writeAuditLog } from '../audit/audit.service';
 import { enterResult } from './result.service';
 import { correctResult } from './result.correction.service';
 import type { ResultInput } from '@dueltrack/shared';
+import { perUser } from '../middleware/rateLimits';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -13,10 +14,10 @@ function parseUUID(v: string): string | null {
   return UUID_RE.test(v) ? v : null;
 }
 
-const RESULT_RATE_LIMIT = {
+const RESULT_RATE_LIMIT = perUser({
   max: Number(process.env.RESULT_RATE_LIMIT_MAX ?? 120),
   timeWindow: Number(process.env.RESULT_RATE_LIMIT_WINDOW_MS ?? 60_000),
-};
+});
 
 function handleError(err: unknown, reply: FastifyReply) {
   if (!(err instanceof AppError)) throw err;

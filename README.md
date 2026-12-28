@@ -63,7 +63,8 @@ to start; it prints the login to use. To start over, `npm run docker:reset` and 
 
 ### Behind a reverse proxy
 
-Rate limits are per client IP. By default the server trusts no proxy and uses the socket address,
+Requests without a session (signing up, signing in, public pages) are rate-limited per client IP,
+signed-in ones per user (`packages/server/src/middleware/rateLimits.ts`). By default the server trusts no proxy and uses the socket address,
 so behind nginx, Caddy or a load balancer every player would share one limit. Set `TRUST_PROXY`
 to the proxies allowed to set `X-Forwarded-For` — comma-separated IPs, CIDR ranges, or
 `loopback` / `linklocal` / `uniquelocal` — and list every hop (e.g. CDN and load balancer). Hop

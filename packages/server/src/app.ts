@@ -2,6 +2,7 @@ import Fastify, { type FastifyError } from 'fastify';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
+import { IP_RATE_LIMIT, allRequestsKey, sendRateLimited } from './middleware/rateLimits';
 import csrfProtection from '@fastify/csrf-protection';
 import websocket from '@fastify/websocket';
 import { pool, setPoolLogger } from './db/pool';
@@ -70,6 +71,15 @@ export async function buildApp() {
   });
 
   await app.register(rateLimit, { global: false, redis });
+
+  // On top of each route's own limit. Not for /health, which has to answer
+  // when Redis is down.
+  const limitAll = app.createRateLimit({ ...IP_RATE_LIMIT, keyGenerator: allRequestsKey });
+  app.addHook('onRequest', async (request, reply) => {
+    if (request.routeOptions.url === '/health') return;
+    const limit = await limitAll(request);
+    if (!limit.isAllowed && limit.isExceeded) return sendRateLimited(reply, limit.ttlInSeconds);
+  });
 
   await app.register(csrfProtection, { sessionPlugin: '@fastify/cookie' });
 

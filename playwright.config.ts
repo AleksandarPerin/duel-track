@@ -48,12 +48,10 @@ export default defineConfig({
         JWT_SECRET: 'e2e-access-secret-not-for-production',
         JWT_REFRESH_SECRET: 'e2e-refresh-secret-not-for-production',
         CORS_ORIGIN: `http://localhost:${WEB_PORT}`,
-        // Tests sign up and sign in many times a minute from one IP.
-        AUTH_RATE_LIMIT_MAX: '1000',
-        // Tests arrange tournaments and players through the API from one IP;
-        // the production default (60/min) made the suite fail once it grew.
-        TOURNAMENT_RATE_LIMIT_MAX: '1000',
-        PAIRING_RATE_LIMIT_MAX: '1000',
+        // Tests sign up and sign in far more often than a venue does. Limits on
+        // signed-in requests count per user, so they stay at their defaults.
+        AUTH_IP_RATE_LIMIT_MAX: '1000',
+        IP_RATE_LIMIT_MAX: '100000',
       },
     },
     {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { randomBytes } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
@@ -13,6 +13,15 @@ import {
 import { verifyGoogleIdToken, findOrCreateOAuthUser } from './oauth.service';
 import { AppError } from '../errors/AppError';
 import {
+  AUTH_IP_RATE_LIMIT,
+  FAILED_SIGN_IN_RATE_LIMIT,
+  failedSignInKey,
+  perUser,
+  sendRateLimited,
+  signInKey,
+} from '../middleware/rateLimits';
+import { queuePasswordWork } from './passwordQueue';
+import {
   JWT_ISSUER,
   JWT_AUDIENCE,
   RefreshTokenPayloadSchema,
@@ -25,6 +34,7 @@ const REFRESH_EXPIRY_S = Number(process.env.JWT_REFRESH_EXPIRY_S ?? 604_800); //
 
 const JWT_SIGN_OPTIONS = { issuer: JWT_ISSUER, audience: JWT_AUDIENCE } as const;
 
+// Per account: sign-in attempts from one address, session renewals, sign-outs.
 const AUTH_RATE_LIMIT = {
   max: Number(process.env.AUTH_RATE_LIMIT_MAX ?? 10),
   timeWindow: Number(process.env.AUTH_RATE_LIMIT_WINDOW_MS ?? 60_000),
@@ -34,6 +44,12 @@ function requireEnv(name: string): string {
   const v = process.env[name];
   if (!v) throw new Error(`${name} environment variable is required`);
   return v;
+}
+
+const isBusy = (err: unknown) => err instanceof AppError && err.code === 'SERVER_BUSY';
+
+function sendBusy(reply: FastifyReply) {
+  return reply.code(503).header('retry-after', 5).send({ error: 'SERVER_BUSY' });
 }
 
 const authRoutes: FastifyPluginAsync = async (fastify) => {
@@ -88,7 +104,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   fastify.post<{ Body: unknown }>('/register', {
-    config: { rateLimit: AUTH_RATE_LIMIT },
+    config: { rateLimit: AUTH_IP_RATE_LIMIT },
     handler: async (request, reply) => {
       const parsed = RegisterSchema.safeParse(request.body);
       if (!parsed.success) {
@@ -101,7 +117,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
       const { email, display_name, password } = parsed.data;
 
       try {
-        const user = await registerUser(email, display_name, password);
+        const user = await queuePasswordWork(() => registerUser(email, display_name, password));
         return reply.code(201).send({
           id: user.id,
           email: user.email,
@@ -112,13 +128,23 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
         if (err instanceof AppError && err.code === 'EMAIL_TAKEN') {
           return reply.code(409).send({ error: 'EMAIL_TAKEN' });
         }
+        if (isBusy(err)) return sendBusy(reply);
         throw err;
       }
     },
   });
 
+  // On top of the per-address limit. Runs after the body is validated, so the
+  // email is present and lower-cased.
+  const limitSignIn = fastify.createRateLimit({
+    ...AUTH_RATE_LIMIT,
+    keyGenerator: (request) => signInKey(request.ip, LoginSchema.parse(request.body).email),
+  });
+
+  const limitFailures = fastify.createRateLimit({ ...FAILED_SIGN_IN_RATE_LIMIT, keyGenerator: failedSignInKey });
+
   fastify.post<{ Body: unknown }>('/login', {
-    config: { rateLimit: AUTH_RATE_LIMIT },
+    config: { rateLimit: AUTH_IP_RATE_LIMIT },
     handler: async (request, reply) => {
       const parsed = LoginSchema.safeParse(request.body);
       if (!parsed.success) {
@@ -130,8 +156,29 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
 
       const { email, password } = parsed.data;
 
+      const attempts = await limitSignIn(request);
+      if (!attempts.isAllowed && attempts.isExceeded) {
+        return sendRateLimited(reply, attempts.ttlInSeconds);
+      }
+
       try {
-        const user = await verifyCredentials(email, password);
+        const checked = await queuePasswordWork(async () => {
+          // Counted before the check, and given back unless the password was wrong. The queue
+          // runs one at a time, so people signing in at once don't use it up.
+          const failures = await limitFailures(request);
+          if (!failures.isAllowed && failures.isExceeded) return { retryAfter: failures.ttlInSeconds };
+          try {
+            const verified = await verifyCredentials(email, password);
+            await limitFailures(request, { refund: true });
+            return { user: verified };
+          } catch (err) {
+            const wrongPassword = err instanceof AppError && err.code === 'INVALID_CREDENTIALS';
+            if (!wrongPassword) await limitFailures(request, { refund: true });
+            throw err;
+          }
+        });
+        if (!checked.user) return sendRateLimited(reply, checked.retryAfter);
+        const { user } = checked;
         const { accessToken, refreshToken } = signTokens(
           user.id,
           user.role,
@@ -161,13 +208,14 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
         if (err instanceof AppError && err.code === 'INVALID_CREDENTIALS') {
           return reply.code(401).send({ error: 'INVALID_CREDENTIALS' });
         }
+        if (isBusy(err)) return sendBusy(reply);
         throw err;
       }
     },
   });
 
   fastify.post('/refresh', {
-    config: { rateLimit: AUTH_RATE_LIMIT },
+    config: { rateLimit: perUser(AUTH_RATE_LIMIT, 'refresh') },
     handler: async (request, reply) => {
       const rawToken = request.cookies?.refresh_token;
       if (!rawToken) {
@@ -202,7 +250,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   fastify.post('/logout', {
-    config: { rateLimit: AUTH_RATE_LIMIT },
+    config: { rateLimit: perUser(AUTH_RATE_LIMIT, 'refresh') },
     handler: async (request, reply) => {
       const rawToken = request.cookies?.refresh_token;
 
@@ -241,7 +289,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
 
     // GET /api/auth/oauth/google — redirect the browser to Google's consent screen
     fastify.get('/oauth/google', {
-      config: { rateLimit: AUTH_RATE_LIMIT },
+      config: { rateLimit: AUTH_IP_RATE_LIMIT },
       handler: async (_request, reply) => {
         const state = randomBytes(32).toString('hex');
         const authUrl = oauthClient.generateAuthUrl({
@@ -270,7 +318,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
     fastify.get<{ Querystring: { code?: string; state?: string; error?: string } }>(
       '/oauth/google/callback',
       {
-        config: { rateLimit: AUTH_RATE_LIMIT },
+        config: { rateLimit: AUTH_IP_RATE_LIMIT },
         handler: async (request, reply) => {
           const { code, state, error } = request.query;
           const cookieState = request.cookies?.[OAUTH_STATE_COOKIE];

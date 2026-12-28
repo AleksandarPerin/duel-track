@@ -5,6 +5,7 @@ import { AppError } from '../errors/AppError';
 import { writeAuditLog } from '../audit/audit.service';
 import { AssignJudgeSchema } from './judge.schemas';
 import { assignJudge, removeJudge, listJudges } from './judge.service';
+import { perUser } from '../middleware/rateLimits';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -12,10 +13,10 @@ function parseUUID(v: string): string | null {
   return UUID_RE.test(v) ? v : null;
 }
 
-const JUDGE_RATE_LIMIT = {
+const JUDGE_RATE_LIMIT = perUser({
   max: Number(process.env.JUDGE_RATE_LIMIT_MAX ?? 30),
   timeWindow: Number(process.env.JUDGE_RATE_LIMIT_WINDOW_MS ?? 60_000),
-};
+});
 
 function handleError(err: unknown, reply: FastifyReply) {
   if (!(err instanceof AppError)) throw err;

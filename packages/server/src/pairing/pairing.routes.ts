@@ -7,11 +7,12 @@ import type { AdvanceRoundResult } from './pairing.service';
 import { publishTournamentEvent } from '../ws/broadcaster';
 import { closedResultsCorrectable } from '../results/result.correction.service';
 import { assertTournamentViewer } from '../tournaments/tournament.service';
+import { perUser } from '../middleware/rateLimits';
 
-const PAIRING_RATE_LIMIT = {
+const PAIRING_RATE_LIMIT = perUser({
   max: Number(process.env.PAIRING_RATE_LIMIT_MAX ?? 30),
   timeWindow: Number(process.env.PAIRING_RATE_LIMIT_WINDOW_MS ?? 60_000),
-};
+});
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
