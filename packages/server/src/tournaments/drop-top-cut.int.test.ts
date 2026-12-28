@@ -13,8 +13,8 @@ import { Session, createTestApp, resetDb, signUp, createTournament, expectStatus
 // player drops from a tournament after a cut has been made, no other player
 // is advanced as a replacement. If the remaining part of the tournament is
 // single elimination, the highest ranked remaining player receives a bye
-// for the next round instead." DuelTrack seeds every elimination round by
-// final Swiss standing.
+// for the next round instead." DuelTrack then pairs the remaining
+// players by final Swiss standing.
 //
 // Our reading: "ranked" means the final Swiss standing.
 //

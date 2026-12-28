@@ -49,6 +49,8 @@ async function insertPairing(
 // Seeding: Seed 1 vs Seed N, Seed 2 vs Seed N-1, …
 // If fewer active players qualified than topCut, top seeds receive byes to fill
 // the next power-of-2 bracket size.
+// Table n holds the match of seed n, so the table number is the match's place
+// in the bracket; advanceEliminationRound relies on that.
 export async function generateEliminationRound1(
   client: PoolClient,
   tournamentId: string,
@@ -107,8 +109,8 @@ export async function generateEliminationRound1(
 }
 
 // Close the current elimination round and either complete the tournament (1 winner)
-// or generate the next elimination round (winners re-seeded by original Swiss rank;
-// a winner who has dropped is skipped, MTR 2.10).
+// or generate the next elimination round: the bracket stays as it was drawn
+// (MTR 10.4), and a winner who has dropped is skipped (MTR 2.10).
 export async function advanceEliminationRound(
   client: PoolClient,
   tournamentId: string,
@@ -137,23 +139,24 @@ export async function advanceEliminationRound(
 
   // Determine winners from decisive results (INNER JOIN is safe after the above check)
   const { rows: resultRows } = await client.query<{
+    table_number: number;
     player1_id: string;
     player2_id: string;
     outcome: string;
   }>(
-    `SELECT p.player1_id, p.player2_id, r.outcome
+    `SELECT p.table_number, p.player1_id, p.player2_id, r.outcome
      FROM pairings p
      JOIN results r ON r.pairing_id = p.id
      WHERE p.round_id = $1 AND p.is_bye = FALSE`,
     [activeRoundId],
   );
 
-  const winners: string[] = [];
+  const winnerAt = new Map<number, string>(); // by table
   for (const pr of resultRows) {
     if (pr.outcome === 'player1_win') {
-      winners.push(pr.player1_id);
+      winnerAt.set(pr.table_number, pr.player1_id);
     } else if (pr.outcome === 'player2_win') {
-      winners.push(pr.player2_id);
+      winnerAt.set(pr.table_number, pr.player2_id);
     } else {
       throw new AppError(
         'INVALID_ELIMINATION_RESULT',
@@ -163,11 +166,12 @@ export async function advanceEliminationRound(
   }
 
   // Bye players advance automatically
-  const { rows: byeRows } = await client.query<{ player1_id: string }>(
-    `SELECT player1_id FROM pairings WHERE round_id = $1 AND is_bye = TRUE`,
+  const { rows: byeRows } = await client.query<{ table_number: number; player1_id: string }>(
+    `SELECT table_number, player1_id FROM pairings WHERE round_id = $1 AND is_bye = TRUE`,
     [activeRoundId],
   );
-  for (const b of byeRows) winners.push(b.player1_id);
+  for (const b of byeRows) winnerAt.set(b.table_number, b.player1_id);
+  const winners = [...winnerAt].sort(([a], [b]) => a - b).map(([, id]) => id); // in bracket order
 
   // A winner who has since dropped (or been disqualified) is not advanced,
   // and nobody replaces them. MTR 2.10 (effective 27 February 2026): "If a
@@ -196,14 +200,18 @@ export async function advanceEliminationRound(
     return { completed: true, roundNumber: currentRoundNumber };
   }
 
-  // Re-order by original Swiss seed (lowest rank = best seed)
+  // Nobody dropped: `advancing` is in bracket order, so pairing first with
+  // last below lets the winners of 1/8 and 4/5 meet, and of 2/7 and 3/6
+  // (MTR 10.4). After a drop, the highest ranked player gets the bye instead
+  // (MTR 2.10): order by final Swiss standing.
   const { rows: seedRows } = await client.query<{ player_id: string; rank: number }>(
     `SELECT player_id, rank FROM standings
      WHERE tournament_id = $1 AND round_number = $2`,
     [tournamentId, finalSwissRound],
   );
   const swissRank = new Map(seedRows.map((r) => [r.player_id, r.rank]));
-  const sorted = [...advancing].sort((a, b) => (swissRank.get(a) ?? 999) - (swissRank.get(b) ?? 999));
+  const byRank = (a: string, b: string) => (swissRank.get(a) ?? 999) - (swissRank.get(b) ?? 999);
+  const sorted = advancing.length === winners.length ? advancing : [...advancing].sort(byRank);
   const nextRoundNumber = currentRoundNumber + 1;
 
   await client.query(
@@ -227,7 +235,9 @@ export async function advanceEliminationRound(
   }
   const N = playing.length;
   for (let i = 0; i < N / 2; i++) {
-    pairings.push(await insertPairing(client, round.id, table++, playing[i]!, playing[N - 1 - i]!));
+    // The better Swiss standing first: that player chooses who plays first (MTR 2.2).
+    const [first, second] = [playing[i]!, playing[N - 1 - i]!].sort(byRank);
+    pairings.push(await insertPairing(client, round.id, table++, first!, second!));
   }
 
   return { completed: false, round, pairings };
