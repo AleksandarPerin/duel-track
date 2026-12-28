@@ -25,6 +25,11 @@ describe('correctedMessage', () => {
     expect(correctedMessage({ result, corrected: true, recalculated_rounds: [2] })).toBe('Result corrected. Standings recalculated for round 2.');
     expect(correctedMessage({ result, corrected: true, recalculated_rounds: [1, 2, 3] })).toBe('Result corrected. Standings recalculated for rounds 1 to 3.');
   });
+  it('asks for a reload after a failed refresh only when standings changed', () => {
+    const closed = { result, corrected: true, recalculated_rounds: [1] };
+    expect(correctedMessage(closed, false)).toBe('Result corrected. Standings recalculated for round 1. Reload the page to see the latest standings.');
+    expect(correctedMessage({ ...closed, recalculated_rounds: [] }, false)).toBe('Result corrected.');
+  });
   it('says so when nothing changed', () => {
     expect(correctedMessage({ result, corrected: false, recalculated_rounds: [] })).toBe('No change — that is the recorded result.');
   });

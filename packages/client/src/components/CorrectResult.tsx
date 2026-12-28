@@ -73,7 +73,7 @@ export function CorrectResult({
         expected: replacing!,
       });
       const refreshed = await onCorrected(correction.result);
-      setDone(correctedMessage(correction) + (refreshed ? '' : ' Reload the page to see the latest standings.'));
+      setDone(correctedMessage(correction, refreshed));
       setReplacing(null);
     } catch (err) {
       if (!(err instanceof ApiError)) {

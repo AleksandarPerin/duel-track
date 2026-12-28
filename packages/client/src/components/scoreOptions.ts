@@ -38,11 +38,16 @@ export function scoreOptionFor(options: ScoreOption[], result: ResultInput | nul
   );
 }
 
-export function correctedMessage({ corrected, recalculated_rounds: rounds }: ResultCorrection): string {
+// refreshed: whether the page could re-read the round afterwards.
+export function correctedMessage(
+  { corrected, recalculated_rounds: rounds }: ResultCorrection,
+  refreshed = true,
+): string {
   if (!corrected) return 'No change — that is the recorded result.';
   if (rounds.length === 0) return 'Result corrected.';
   const which = rounds.length === 1 ? `round ${rounds[0]}` : `rounds ${rounds[0]} to ${rounds[rounds.length - 1]}`;
-  return `Result corrected. Standings recalculated for ${which}.`;
+  const reload = refreshed ? '' : ' Reload the page to see the latest standings.';
+  return `Result corrected. Standings recalculated for ${which}.${reload}`;
 }
 
 export function correctionErrorMessage(code: string | undefined, status?: number): string {
