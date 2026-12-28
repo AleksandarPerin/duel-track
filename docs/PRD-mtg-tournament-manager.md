@@ -272,7 +272,7 @@ Table judges and the head judge record match results. The system recalculates st
 
 | ID | Requirement | Priority | Acceptance Criteria |
 |----|-------------|----------|---------------------|
-| RES-01 | TO and judges can enter results by table number; valid result types: 2-0, 2-1, 1-2, 0-2, 1-1-1 (match draw), intentional draw (ID), double match loss | Must Have | Result saved and validated against game-count constraints; standings updated atomically after round is advanced |
+| RES-01 | TO and judges can enter results by table number; valid result types: 2-0, 2-1, 1-2, 0-2, 1-1-1 (match draw), intentional draw (ID), double match loss; and with a drawn game or when time ran out: 1-0, 1-0-1, 2-0-1, 2-1-1 (either way round), and the draws 1-1-0 and 0-0-1 | Must Have | Result saved and validated against game-count constraints; standings updated atomically after round is advanced |
 | RES-02 | Results locked after round advances; TO can unlock a specific result for correction with a mandatory reason | Must Have | Unlock creates audit log entry with actor, timestamp, reason, previous value, and new value |
 | RES-03 | Standings recalculate and persist within 1 second of the TO advancing the round | Must Have | Standings page reflects updated data without full page reload |
 | RES-04 | Tiebreakers calculated strictly per MTR Appendix C: OMW%, GW%, OGW% in that order | Must Have | All three values displayed in standings; sort order enforced server-side, never client-side only |
@@ -472,12 +472,14 @@ for each bracket B:
 
 ```
 weight(p1, p2) =
-    BASE_WEIGHT (e.g., 1000)
-    - REMATCH_PENALTY (e.g., 500)        if (p1, p2) in previous_pairings
-    - BRACKET_CROSS_PENALTY * bracket_distance(p1, p2)
-    + deterministic_jitter(p1, p2)       a float in [0, 1) derived from
+    BASE_WEIGHT                          keeps every weight above 0
+    - REMATCH_PENALTY                    if (p1, p2) in previous_pairings
+    - BRACKET_CROSS_PENALTY * bracket_distance(p1, p2)^2
+    + deterministic_jitter(p1, p2)       a whole number from 0 to 999 derived from
                                          hash(p1.sort_seed XOR p2.sort_seed)
 ```
+
+Each penalty is larger than everything below it can add up to over all matches: first the fewest rematches, then the smallest jumps between brackets, then the jitter.
 
 Using a deterministic hash (not `Math.random()`) ensures that running the algorithm twice on the same input produces the same pairings. True within-bracket randomness is achieved by the randomly-assigned `sort_seed` values set at registration.
 
@@ -613,12 +615,12 @@ CREATE TABLE results (
   entered_by         UUID NOT NULL REFERENCES users(id),
   entered_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT valid_game_total CHECK (
-    (outcome = 'intentional_draw'
-       AND player1_game_wins = 0
-       AND player2_game_wins = 0
-       AND games_drawn = 0)
-    OR (player1_game_wins + player2_game_wins + games_drawn <= 3
-       AND player1_game_wins + player2_game_wins + games_drawn >= 2)
+    (outcome IN ('intentional_draw', 'double_loss')
+       AND player1_game_wins = 0 AND player2_game_wins = 0 AND games_drawn = 0)
+    OR (outcome = 'player1_win' AND player1_game_wins > player2_game_wins AND player2_game_wins < 2)
+    OR (outcome = 'player2_win' AND player2_game_wins > player1_game_wins AND player1_game_wins < 2)
+    OR (outcome = 'draw' AND player1_game_wins = player2_game_wins AND player1_game_wins < 2
+       AND player1_game_wins + games_drawn > 0)
   )
 );
 
@@ -887,6 +889,8 @@ The following corrections and additions were made during the engineering/domain 
 | TRN-06 drop during top cut (2026-12-20) | A player already through the active elimination round (a bye or a win) could not be dropped | MTR 2.10 (effective 27 February 2026): "If a player drops from a tournament after a cut has been made, no other player is advanced as a replacement. If the remaining part of the tournament is single elimination, the highest ranked remaining player receives a bye for the next round instead." A dropped winner is now skipped when the round closes; with an odd number left, the best-ranked by final Swiss standing (our reading of "ranked") gets the bye; with one left, the event ends. **Product decision (MTR silent):** the only player left who can advance (e.g. the winner of the final) cannot be dropped, since the event would end without a winner. |
 | RES-02 result correction (2026-12-28) | Silent on what a correction does to later rounds and the top cut | **Product decision.** Correcting a closed round recalculates the standings of that round and every later completed round; rounds already paired are never re-paired. Once the top cut has started, results of closed rounds are final, because the bracket was seeded from them. A published round stays published and shows the corrected standings. Unlocking and correcting is one step, with the reason. While a round is open, the TO or a judge can correct its results (RES-08), reason optional; a judge can't correct their own match. In the top cut, a player who has dropped can't be made a match winner. |
 | §6.1 rate limits (2026-12-28) | 10 authentication attempts and 100 public standings requests per IP per minute | **Product decision.** A venue's Wi-Fi usually gives everyone one IP address, so the old limits stopped the eleventh person signing up in a minute. Signed-in requests now count per user; the per-IP limits are raised (§6.1). Guessing one account's password from one address is still limited to 10 attempts a minute. Accepted: someone on the same Wi-Fi can block one account's sign-in, or with 30 failed attempts everyone's, for up to a minute (before, 10 requests did the latter). That affects anyone who has to sign in at that moment, not requests from a session that is still valid (access tokens last 15 minutes). Also accepted: the password queue is shared by everyone, so a deliberate flood from several addresses can make new sign-ins fail with "busy" while it lasts. **Approved for the private trial only: revisit these numbers before any public release.** |
+| RES-01 scores when time ran out (2026-12-28) | Only 2-0, 2-1 and 1-1-1 | Added the scores the MTR allows. MTR 2.1: "the winner of the match is the player who has won the most games at that point. If both players have equal game wins, the match is a draw." MTR 2.4: an unfinished game "is considered a draw", and no new games begin once time is called. **Product decision:** at most one drawn game per match; the MTR has no such limit (2-0-2 could happen), but it is very rare. |
+| §6.2 bracket distance (2026-12-28) | Penalty proportional to the distance: one player two groups down cost the same as two players one group down, so the leader could be paired down two groups without need | The distance counts squared. Order of priority: fewest rematches, smallest jumps, then the seeds. Which player of an odd group is paired down is decided by the seeds, not by rank as Step 3 suggests; the MTR doesn't say. |
 | B.2 data deletion (2026-12-28) | `DELETE /account`, `DELETE …/players/:id/guest`, tombstone `[deleted]`; silent on running events and retention | **Product decision.** The tombstone reads "Deleted player". An organizer finishes a running tournament before deleting their account; a player in one is dropped, once their current match has a result. Names in the audit log are replaced too (the only change ever made to it). Names and emails of players without an account are removed 3 months after the event, never-confirmed accounts after 7 days. |
 | TRN-07 late player (2026-12-20) | Should Have | **Product decision: deferred.** Once a tournament has started no players can be added; to include a late arrival, the TO deletes the tournament and creates a new one with that player. |
 

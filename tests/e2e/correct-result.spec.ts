@@ -250,3 +250,24 @@ test('a judge can correct an open round but not a closed one', async ({ page, re
   await expect(page.getByRole('heading', { name: /Round 1 .*completed/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Correct result for table/ })).toHaveCount(0);
 });
+
+// As a TO or judge, I can enter a match that time cut short (MTR 2.1, 2.4).
+test('a 1–0 when time ran out can be entered, and corrected to 1–0–1', async ({ page, request }) => {
+  const account = await newAccount(request);
+  const t = await tournamentOwnedBy(request, account, { players: EIGHT, start: true });
+  const match = (await pairings(request, t.id, 1))[0]!;
+  await signIn(page, account);
+  await page.goto(`/t/${t.id}/r/1`);
+  const row = pairingRow(page, match.table);
+  await row.getByLabel(`Result for table ${match.table}`).selectOption({ label: `${match.p1} wins 1–0` });
+  await row.getByRole('button', { name: 'Submit result' }).click();
+  await expect(row).toContainText(`${match.p1} wins 1–0`);
+  await row.getByRole('button', { name: `Correct result for table ${match.table}` }).click();
+  await row.getByLabel(`Correct result, table ${match.table}`).selectOption({ label: `${match.p1} wins 1–0–1` });
+  await row.getByRole('button', { name: 'Save correction' }).click();
+  await expect(row.getByRole('status')).toHaveText('Result corrected.');
+  await page.reload();
+  await expect(pairingRow(page, match.table)).toContainText(`${match.p1} wins 1–0–1`);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});

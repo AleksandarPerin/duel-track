@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import type { Pairing, Result, ResultInput } from '@dueltrack/shared';
 import { correctResult } from '../api/results';
 import { ApiError } from '../api/client';
+import { ScoreSelectOptions } from './ScoreSelectOptions';
 import { buildScoreOptions, correctedMessage, correctionErrorMessage, scoreOptionFor } from './scoreOptions';
 
 // An entered result, with a way to correct it for whoever may: anyone
@@ -107,11 +108,7 @@ export function CorrectResult({
         <form onSubmit={save}>
           <label htmlFor={`${id}-score`}>Correct result, table {pairing.table_number}</label>
           <select id={`${id}-score`} ref={selectRef} value={scoreKey} onChange={(e) => setScoreKey(e.target.value)}>
-            {choices.map((o) => (
-              <option key={o.key} value={o.key}>
-                {o.label}
-              </option>
-            ))}
+            <ScoreSelectOptions options={choices} />
           </select>
           {closed && (
             <>

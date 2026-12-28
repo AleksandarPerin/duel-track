@@ -126,7 +126,7 @@ describe('PATCH …/result — while the round is open', () => {
     expectStatus(none, 404, 'nothing entered');
     expect(none.json()).toMatchObject({ error: 'RESULT_NOT_FOUND' });
     expectStatus(await organizer.post(url(id, matches[0]!.id), P1_WINS), 201, 'enter');
-    for (const body of [{ ...P2_WINS, player2_game_wins: 1 }, { ...P2_WINS, resaon: 'typo' }, { ...P2_WINS, expected: { ...P1_WINS, extra: 1 } }, {}]) {
+    for (const body of [{ ...P2_WINS, player2_game_wins: 0 }, { ...P2_WINS, resaon: 'typo' }, { ...P2_WINS, expected: { ...P1_WINS, extra: 1 } }, {}]) {
       expectStatus(await organizer.patch(url(id, matches[0]!.id), body), 400, JSON.stringify(body));
     }
     expect(await stored(matches[0]!.id)).toEqual(P1_WINS);

@@ -18,11 +18,6 @@ export const OMW_FLOOR = 0.33;
 // Player's own GW% floor — MTR Appendix C
 export const GW_FLOOR = 0.33;
 
-// Pairing engine edge weights — PRD Section 6.2 Step 4
-export const PAIRING_BASE_WEIGHT = 1000;
-export const PAIRING_REMATCH_PENALTY = 500;
-export const PAIRING_BRACKET_CROSS_PENALTY = 100;
-
 // Blossom algorithm backtracking limit — PRD Section 6.2 Step 8
 export const PAIRING_BACKTRACK_LIMIT = 10_000;
 

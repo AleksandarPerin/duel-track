@@ -1,38 +1,50 @@
 import type { ResultCorrection, ResultInput } from '@dueltrack/shared';
 import { resultErrorMessage } from '../api/resultErrors';
 
-// Every legal final score for a Bo3 match, exactly matching the DB's
-// valid_game_total CHECK constraint (results.ts migration) — one option per
-// row, so a judge picks the literal score they saw at the table instead of
-// an abstract outcome plus a separate "loser's games" count (the two-step
-// version read as confusing: a bare "0 games" / "1 game" dropdown never
-// stated the winner's own score, or which player it was counting). Labels
-// use the actual player names rather than "Player 1"/"Player 2" — a judge
-// glancing at a generic label after tapping through a form has no easy way
-// to tell which physical player "1" refers to.
+// Every final score the server accepts (isPossibleScore): one option per score,
+// so a judge picks the literal score they saw at the table. Labels name the
+// players, because nobody at a table knows who "Player 1" is.
 export interface ScoreOption {
   key: string;
   label: string;
   input: ResultInput;
+  // With a drawn game, or cut short by time: listed apart from the usual ones.
+  lessCommon?: boolean;
 }
 
 // A top-cut match needs a winner, so `phase` 'elimination' leaves only wins.
 export function buildScoreOptions(player1Name: string, player2Name: string, phase?: string): ScoreOption[] {
+  // Third number: drawn games. An unfinished game counts as drawn (MTR 2.4).
+  const lessCommonWins = (outcome: 'player1_win' | 'player2_win', name: string): ScoreOption[] =>
+    [[1, 0, 0], [1, 0, 1], [2, 0, 1], [2, 1, 1]].map(([won, lost, drawn]) => {
+      const first = outcome === 'player1_win';
+      return {
+        key: `${first ? 'p1' : 'p2'}-${won}-${lost}-${drawn}`,
+        label: `${name} wins ${won}–${lost}${drawn ? `–${drawn}` : ''}`,
+        input: { outcome, player1_game_wins: first ? won! : lost!, player2_game_wins: first ? lost! : won!, games_drawn: drawn! },
+        lessCommon: true,
+      };
+    });
   const options: ScoreOption[] = [
     { key: 'p1-2-0', label: `${player1Name} wins 2–0`, input: { outcome: 'player1_win', player1_game_wins: 2, player2_game_wins: 0, games_drawn: 0 } },
     { key: 'p1-2-1', label: `${player1Name} wins 2–1`, input: { outcome: 'player1_win', player1_game_wins: 2, player2_game_wins: 1, games_drawn: 0 } },
     { key: 'p2-2-0', label: `${player2Name} wins 2–0`, input: { outcome: 'player2_win', player1_game_wins: 0, player2_game_wins: 2, games_drawn: 0 } },
     { key: 'p2-2-1', label: `${player2Name} wins 2–1`, input: { outcome: 'player2_win', player1_game_wins: 1, player2_game_wins: 2, games_drawn: 0 } },
-    { key: 'draw', label: 'Draw (1–1)', input: { outcome: 'draw', player1_game_wins: 1, player2_game_wins: 1, games_drawn: 1 } },
+    { key: 'draw', label: 'Draw 1–1–1', input: { outcome: 'draw', player1_game_wins: 1, player2_game_wins: 1, games_drawn: 1 } },
     { key: 'intentional_draw', label: 'Intentional draw', input: { outcome: 'intentional_draw', player1_game_wins: 0, player2_game_wins: 0, games_drawn: 0 } },
     { key: 'double_loss', label: 'Double loss', input: { outcome: 'double_loss', player1_game_wins: 0, player2_game_wins: 0, games_drawn: 0 } },
+    ...lessCommonWins('player1_win', player1Name),
+    ...lessCommonWins('player2_win', player2Name),
+    { key: 'draw-1-1', label: 'Draw 1–1 (no third game)', input: { outcome: 'draw', player1_game_wins: 1, player2_game_wins: 1, games_drawn: 0 }, lessCommon: true },
+    { key: 'draw-0-0-1', label: 'Draw 0–0–1', input: { outcome: 'draw', player1_game_wins: 0, player2_game_wins: 0, games_drawn: 1 }, lessCommon: true },
   ];
   return phase === 'elimination' ? options.filter((o) => o.input.outcome.endsWith('_win')) : options;
 }
 
 export function sameScore(a: ResultInput, b: ResultInput): boolean {
   return (
-    a.outcome === b.outcome && a.player1_game_wins === b.player1_game_wins && a.player2_game_wins === b.player2_game_wins
+    a.outcome === b.outcome && a.player1_game_wins === b.player1_game_wins && a.player2_game_wins === b.player2_game_wins &&
+    a.games_drawn === b.games_drawn
   );
 }
 

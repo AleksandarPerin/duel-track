@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isPossibleScore } from '@dueltrack/shared';
 import { buildScoreOptions, correctedMessage, correctionErrorMessage, scoreOptionFor, conflictMessage } from './scoreOptions';
 
 const options = buildScoreOptions('Ann', 'Ben');
@@ -15,6 +16,34 @@ describe('scoreOptionFor', () => {
 
   it('is undefined without a result', () => {
     expect(scoreOptionFor(options, null)).toBeUndefined();
+  });
+});
+
+// MTR 2.1: whoever won the most games at the end of the round wins; equal is
+// a draw. MTR 2.4: an unfinished game is drawn, and no new one is started.
+describe('scores with a drawn game, or when time ran out', () => {
+  const labels = (phase?: string) => buildScoreOptions('Ann', 'Ben', phase).filter((o) => o.lessCommon).map((o) => o.label);
+  it('are offered apart from the usual ones', () => {
+    expect(labels()).toEqual([
+      'Ann wins 1–0', 'Ann wins 1–0–1', 'Ann wins 2–0–1', 'Ann wins 2–1–1',
+      'Ben wins 1–0', 'Ben wins 1–0–1', 'Ben wins 2–0–1', 'Ben wins 2–1–1',
+      'Draw 1–1 (no third game)', 'Draw 0–0–1',
+    ]);
+    expect(labels('elimination').some((l) => l.startsWith('Draw'))).toBe(false);
+  });
+  it('are, with the usual ones, exactly the scores the server accepts', () => {
+    const accepted: string[] = [];
+    for (const outcome of ['player1_win', 'player2_win', 'draw', 'intentional_draw', 'double_loss'] as const)
+      for (const player1_game_wins of [0, 1, 2, 3]) for (const player2_game_wins of [0, 1, 2, 3]) for (const games_drawn of [0, 1, 2]) {
+        const score = { outcome, player1_game_wins, player2_game_wins, games_drawn };
+        if (isPossibleScore(score)) accepted.push(JSON.stringify(score));
+      }
+    expect(options.map((o) => JSON.stringify(o.input)).sort()).toEqual(accepted.sort());
+  });
+  it('are told apart by the drawn game', () => {
+    const won = { outcome: 'player1_win' as const, player1_game_wins: 1, player2_game_wins: 0 };
+    expect(scoreOptionFor(options, { ...won, games_drawn: 0 })?.label).toBe('Ann wins 1–0');
+    expect(scoreOptionFor(options, { ...won, games_drawn: 1 })?.label).toBe('Ann wins 1–0–1');
   });
 });
 
