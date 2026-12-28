@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { Session, createTestApp, resetDb, signUp, expectStatus } from '../../test/harness';
+import { Session, createTestApp, resetDb, signUp, expectStatus, confirmEmail } from '../../test/harness';
 
 // As a TO, I can create a tournament (name, format, REL, venue, date, Swiss
 // rounds, top cut) and it is on my dashboard straight away (PRD TRN-01).
@@ -73,6 +73,7 @@ describe('POST /api/tournaments', () => {
     // Signed in (session cookies only), but never fetched a CSRF token.
     const credentials = { email: `no.csrf.${Date.now()}@example.test`, password: 'correct-horse-battery-9' };
     await new Session(app).post('/api/auth/register', { ...credentials, display_name: 'No Token' });
+    await confirmEmail(app, credentials.email);
     const login = await app.inject({ method: 'POST', url: '/api/auth/login', payload: credentials });
     expectStatus(login, 200, 'login');
     const cookie = login.cookies.map((c) => `${c.name}=${c.value}`).join('; ');

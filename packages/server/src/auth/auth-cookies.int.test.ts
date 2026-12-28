@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
-import { Session, createTestApp, resetDb, expectStatus } from '../../test/harness';
+import { Session, createTestApp, resetDb, expectStatus, confirmEmail } from '../../test/harness';
 
 // As a TO signing in on a shared venue device, my session cookies must not be
 // readable by page scripts, sent over plain HTTP, or sent cross-site, and
@@ -34,6 +34,7 @@ describe('auth cookies', () => {
     const email = `cookie.${Date.now()}@example.test`;
     const password = 'correct-horse-battery-9';
     expectStatus(await s.post('/api/auth/register', { email, display_name: 'Cookie TO', password }), 201, 'register');
+    await confirmEmail(app, email);
     return { s, email, password };
   }
 

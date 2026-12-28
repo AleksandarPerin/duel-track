@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './client';
-import { commonErrorMessage, isUnreachable, loadErrorMessage, signInErrorMessage } from './errorMessages';
+import { commonErrorMessage, emailErrorMessage, isEmailUnconfirmed, isUnreachable, loadErrorMessage, signInErrorMessage } from './errorMessages';
 
 const UNREACHABLE = 'Could not reach DuelTrack. Check your connection and try again.';
 
@@ -36,5 +36,24 @@ describe('error messages', () => {
 
   it('only calls it unreachable when no answer came', () => {
     expect(isUnreachable(new ApiError(500, 'INTERNAL_ERROR'))).toBe(false);
+  });
+});
+
+describe('messages about emails', () => {
+  it('explains the limits on emails, which last longer than the others', () => {
+    expect(emailErrorMessage(new ApiError(429, 'TOO_MANY_EMAILS'))).toBe(
+      'Too many emails were sent to this address or from this network. Try again later.',
+    );
+  });
+
+  it('asks for a valid address', () => {
+    expect(emailErrorMessage(new ApiError(400, 'VALIDATION_ERROR'))).toBe('Enter a valid email address.');
+  });
+
+  it('tells an unconfirmed address apart from a wrong password', () => {
+    const unconfirmed = new ApiError(403, 'EMAIL_NOT_CONFIRMED');
+    expect(isEmailUnconfirmed(unconfirmed)).toBe(true);
+    expect(isEmailUnconfirmed(new ApiError(401, 'INVALID_CREDENTIALS'))).toBe(false);
+    expect(signInErrorMessage(unconfirmed)).toBe('Confirm your email address first: open the link we emailed you.');
   });
 });

@@ -19,8 +19,8 @@ describe('password hashes across bcryptjs versions', () => {
 
   async function insertLegacyUser(): Promise<void> {
     await pool.query(
-      `INSERT INTO users (email, display_name, password_hash, role)
-       VALUES ('legacy@example.test', 'Legacy TO', $1, 'organizer')`,
+      `INSERT INTO users (email, display_name, password_hash, role, email_verified_at)
+       VALUES ('legacy@example.test', 'Legacy TO', $1, 'organizer', NOW())`,
       [LEGACY_HASH],
     );
   }

@@ -1,11 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { pool } from '../db/pool';
-import { Session, createTestApp, resetDb, expectStatus } from '../../test/harness';
+import { Session, confirmEmail, createTestApp, resetDb, expectStatus } from '../../test/harness';
 
 // As a TO, I can create an account (anyone may, signed in or not), then sign
-// in with it. The sign-up page relies on this contract: registering does not
-// start a session, so the page signs in straight afterwards.
+// in with it once the address is confirmed (email-verification.int.test.ts).
 describe('POST /api/auth/register', () => {
   let app: FastifyInstance;
   beforeAll(async () => { app = await createTestApp(); });
@@ -22,9 +21,9 @@ describe('POST /api/auth/register', () => {
 
     expect(res.statusCode).toBe(201);
     const body = res.json<Record<string, unknown>>();
-    expect(Object.keys(body).sort()).toEqual(['display_name', 'email', 'id', 'role']);
+    expect(Object.keys(body).sort()).toEqual(['display_name', 'email', 'email_sent', 'id', 'role']);
     expect(body).toMatchObject({ email: 'new.to@example.test', display_name: 'Ana TO' });
-    // No session yet: the page signs in next.
+    // No session yet: the address has to be confirmed first.
     expect(res.cookies.map((c) => c.name)).not.toContain('access_token');
 
     const { rows } = await pool.query<{ password_hash: string }>(
@@ -32,6 +31,7 @@ describe('POST /api/auth/register', () => {
     );
     expect(rows[0]!.password_hash).not.toContain(password);
 
+    await confirmEmail(app, 'new.to@example.test');
     const login = await visitor.post('/api/auth/login', { email: 'new.to@example.test', password });
     expect(login.statusCode).toBe(200);
   });
@@ -39,6 +39,7 @@ describe('POST /api/auth/register', () => {
   it('lets a signed-in user create another account', async () => {
     const s = new Session(app);
     expectStatus(await s.post('/api/auth/register', { email: 'first@example.test', display_name: 'First', password }), 201, 'register');
+    await confirmEmail(app, 'first@example.test');
     expectStatus(await s.post('/api/auth/login', { email: 'first@example.test', password }), 200, 'login');
     const res = await s.post('/api/auth/register', { email: 'second@example.test', display_name: 'Second', password });
     expect(res.statusCode).toBe(201);

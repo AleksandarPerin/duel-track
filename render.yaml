@@ -35,6 +35,12 @@ services:
         generateValue: true
       - key: JWT_REFRESH_SECRET
         generateValue: true
+      # Asked for when the Blueprint is created; later, add them on the
+      # service's Environment page. Without them the server does not start.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM # a sender confirmed in Brevo
+        sync: false
       # Who may say where a request came from: Render's own network and
       # Cloudflare, which sits in front of it (https://www.cloudflare.com/ips/).
       # Without this, everyone shares one rate limit. Left out of Cloudflare's

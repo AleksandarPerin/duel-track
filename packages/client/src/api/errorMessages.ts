@@ -25,7 +25,20 @@ export function loadErrorMessage(err: unknown, what: string): string {
   return commonErrorMessage(err, 'Something went wrong while loading. Reload the page to try again.');
 }
 
+// For the forms that send an email: the server limits those per address and
+// per network, for minutes or hours (emailLimits.ts).
+export const TOO_MANY_EMAILS = 'Too many emails were sent to this address or from this network. Try again later.';
+
+export function emailErrorMessage(err: unknown): string {
+  if (err instanceof ApiError && err.code === 'TOO_MANY_EMAILS') return TOO_MANY_EMAILS;
+  if (err instanceof ApiError && err.code === 'VALIDATION_ERROR') return 'Enter a valid email address.';
+  return commonErrorMessage(err);
+}
+
+export const isEmailUnconfirmed = (err: unknown) => err instanceof ApiError && err.code === 'EMAIL_NOT_CONFIRMED';
+
 export function signInErrorMessage(err: unknown): string {
+  if (isEmailUnconfirmed(err)) return 'Confirm your email address first: open the link we emailed you.';
   // 400: not an email address the server accepts, so no account has it.
   if (err instanceof ApiError && (err.status === 401 || err.code === 'VALIDATION_ERROR')) {
     return 'That email and password don’t match. Check both and try again.';

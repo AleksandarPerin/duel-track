@@ -1,4 +1,5 @@
 import type { APIRequestContext } from '@playwright/test';
+import { emailedLink } from './outbox';
 
 // Arranges data through the real API (the same /api proxy the browser uses),
 // for screens that do not exist yet. Each call signs up a fresh organizer.
@@ -14,23 +15,31 @@ async function ok<T>(res: Awaited<ReturnType<APIRequestContext['get']>>, what: s
   return res.json() as Promise<T>;
 }
 
+// Registers and confirms the email address, as its owner would.
+async function register(request: APIRequestContext, email: string, name: string): Promise<{ id: string }> {
+  const account = await ok<{ id: string }>(
+    await request.post('/api/auth/register', { data: { email, display_name: name, password: PASSWORD } }),
+    'register',
+  );
+  const token = (await emailedLink(email, 'confirm-email')).split('#')[1];
+  await ok(await request.post('/api/auth/confirm-email', { data: { token, password: PASSWORD } }), 'confirm email');
+  return account;
+}
+
 // A fresh account (created through the API); sign in with it in the browser.
 export async function newAccount(
   request: APIRequestContext,
   name = 'E2E Organizer',
 ): Promise<{ id: string; email: string; password: string; name: string }> {
   const email = uniqueEmail('account');
-  const { id } = await ok<{ id: string }>(
-    await request.post('/api/auth/register', { data: { email, display_name: name, password: PASSWORD } }),
-    'register',
-  );
+  const { id } = await register(request, email, name);
   return { id, email, password: PASSWORD, name };
 }
 
 // A tournament in 'registration' status; returns its public sign-up token.
 export async function tournamentOpenForRegistration(request: APIRequestContext): Promise<{ token: string; name: string }> {
   const email = uniqueEmail('organizer');
-  await ok(await request.post('/api/auth/register', { data: { email, display_name: 'E2E Organizer', password: PASSWORD } }), 'register');
+  await register(request, email, 'E2E Organizer');
   await ok(await request.post('/api/auth/login', { data: { email, password: PASSWORD } }), 'login');
   const { csrfToken } = await ok<{ csrfToken: string }>(await request.get('/api/auth/csrf'), 'csrf');
   const headers = { 'x-csrf-token': csrfToken };

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { PASSWORD, tournamentOpenForRegistration, uniqueEmail } from './api';
+import { emailedLink } from './outbox';
 
 // As a TO, I can create an account in the browser on my phone and land on my
 // dashboard, ready to set up a tournament.
@@ -8,6 +9,14 @@ async function fillSignUp(page: Page, { name, email, password }: { name: string;
   await page.getByLabel('Your name').fill(name);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
+}
+
+// Opens the emailed link on the same phone, which also signs in.
+async function confirmAndSignIn(page: Page, email: string) {
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  await page.goto(await emailedLink(email, 'confirm-email'));
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Confirm and sign in' }).click();
 }
 
 async function expectNoSideways(page: Page) {
@@ -25,6 +34,7 @@ test('a new TO creates an account from the sign-in page and lands on an empty da
   const email = uniqueEmail();
   await fillSignUp(page, { name: 'Ana Organizer', email, password: PASSWORD });
   await page.getByRole('button', { name: 'Create account' }).click();
+  await confirmAndSignIn(page, email);
 
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole('heading', { name: 'Your Tournaments' })).toBeVisible();
@@ -38,6 +48,7 @@ test('the new account works for signing in again later', async ({ page }) => {
   await page.goto('/signup');
   await fillSignUp(page, { name: 'Ben Organizer', email, password: PASSWORD });
   await page.getByRole('button', { name: 'Create account' }).click();
+  await confirmAndSignIn(page, email);
   await expect(page).toHaveURL(/\/dashboard$/);
 
   await page.getByRole('button', { name: 'Sign out' }).click();
@@ -53,9 +64,7 @@ test('an email that already has an account is refused with a way to sign in', as
   await page.goto('/signup');
   await fillSignUp(page, { name: 'First', email, password: PASSWORD });
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 
   await page.goto('/signup');
   await fillSignUp(page, { name: 'Second', email: email.toUpperCase(), password: PASSWORD });
@@ -83,7 +92,7 @@ test('a common password is refused and the TO can fix it without retyping the re
 
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 });
 
 test('the phone keyboard and password managers get the right hints', async ({ page }) => {
@@ -93,21 +102,6 @@ test('the phone keyboard and password managers get the right hints', async ({ pa
   await expect(page.getByLabel('Password')).toHaveAttribute('autocomplete', 'new-password');
   await expect(page.getByLabel('Password')).toHaveAttribute('minlength', '8');
   await expect(page.getByLabel('Your name')).toHaveAttribute('autocomplete', 'name');
-});
-
-test('if the account is created but signing in fails, the TO is sent to sign in, not to retry', async ({ page }) => {
-  await page.goto('/signup');
-  await fillSignUp(page, { name: 'Dan Organizer', email: uniqueEmail(), password: PASSWORD });
-  // Register goes through; the sign-in straight after hits an outage.
-  await page.route('**/api/auth/login', (route) => route.fulfill({ status: 503, body: '{"error":"UNAVAILABLE"}' }));
-  await page.getByRole('button', { name: 'Create account' }).click();
-
-  await expect(page.getByRole('heading', { name: 'Account created' })).toBeFocused();
-  await expect(page.getByRole('alert')).toHaveText('Your account was created, but signing in did not work just now.');
-  await expect(page.getByRole('button', { name: 'Create account' })).toHaveCount(0);
-  await page.unroute('**/api/auth/login');
-  await page.getByRole('link', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/login$/);
 });
 
 // As a player who followed an organizer's sign-up link, I can create an
@@ -120,8 +114,10 @@ test('a player from a tournament sign-up link who creates an account returns to 
   await page.getByRole('link', { name: 'Sign in' }).click();
   await page.getByRole('link', { name: 'Create an account' }).click();
   await expect(page).toHaveURL(/\/signup\?redirect=/);
-  await fillSignUp(page, { name: 'Eve Player', email: uniqueEmail('player'), password: PASSWORD });
+  const email = uniqueEmail('player');
+  await fillSignUp(page, { name: 'Eve Player', email, password: PASSWORD });
   await page.getByRole('button', { name: 'Create account' }).click();
+  await confirmAndSignIn(page, email);
 
   await expect(page).toHaveURL(new RegExp(`/register/${token}\\?signedIn=1$`));
   await expect(page.getByRole('heading', { name })).toBeVisible();
@@ -139,8 +135,10 @@ test('the sign-in link on the sign-up page keeps the way back to the tournament'
 for (const hostile of ['https://evil.example/phish', '//evil.example/phish', '/dashboard/../../evil', 'javascript:alert(1)']) {
   test(`sign-up ignores an unsafe redirect (${hostile}) and goes to the dashboard`, async ({ page }) => {
     await page.goto(`/signup?redirect=${encodeURIComponent(hostile)}`);
-    await fillSignUp(page, { name: 'Fay Organizer', email: uniqueEmail(), password: PASSWORD });
+    const email = uniqueEmail();
+    await fillSignUp(page, { name: 'Fay Organizer', email, password: PASSWORD });
     await page.getByRole('button', { name: 'Create account' }).click();
+    await confirmAndSignIn(page, email);
     await expect(page).toHaveURL(/^http:\/\/localhost:4173\/dashboard$/);
   });
 }

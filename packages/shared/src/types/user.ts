@@ -11,6 +11,7 @@ export interface UserRow {
   token_version: number;
   profile_public: boolean;
   created_at: string;
+  email_verified_at: string | null; // null: can't sign in yet
 }
 
 // Safe API response type — password_hash stripped at the service boundary

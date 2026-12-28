@@ -1,5 +1,5 @@
 import { ApiError } from '../api/client';
-import { commonErrorMessage } from '../api/errorMessages';
+import { TOO_MANY_EMAILS, commonErrorMessage } from '../api/errorMessages';
 
 // Field rules mirror the server's RegisterSchema (auth.schemas.ts), so the
 // browser catches the obvious cases before a round trip.
@@ -31,10 +31,17 @@ export function signUpErrorMessage(err: unknown): string {
   if (err.code === 'EMAIL_TAKEN') {
     return 'An account with this email already exists. Sign in instead, or use a different email.';
   }
+  if (err.code === 'TOO_MANY_EMAILS') return TOO_MANY_EMAILS;
   if (err.status === 429) return 'Too many attempts. Wait a minute, then try again.';
   if (err.code === 'VALIDATION_ERROR') {
     const messages = fieldMessages(err.details);
     if (messages.length) return messages.join(' ');
   }
   return commonErrorMessage(err, 'Sign-up failed. Please try again.');
+}
+
+export function newPasswordErrorMessage(err: unknown): string {
+  if (err instanceof ApiError && err.code === 'LINK_INVALID') return 'This link has expired or was already used.';
+  if (err instanceof ApiError && err.code === 'VALIDATION_ERROR') return fieldMessages(err.details).join(' ');
+  return commonErrorMessage(err);
 }
