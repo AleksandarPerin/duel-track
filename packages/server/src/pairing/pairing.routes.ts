@@ -5,6 +5,7 @@ import { writeAuditLog } from '../audit/audit.service';
 import { startTournament, getRoundPairings, advanceRound, forceAdvanceRound } from './pairing.service';
 import type { AdvanceRoundResult } from './pairing.service';
 import { publishTournamentEvent } from '../ws/broadcaster';
+import { closedResultsCorrectable } from '../results/result.correction.service';
 import { assertTournamentViewer } from '../tournaments/tournament.service';
 
 const PAIRING_RATE_LIMIT = {
@@ -252,7 +253,18 @@ const pairingRoutes: FastifyPluginAsync = async (fastify) => {
           // Lets the round page show organizer-only controls (advance round)
           // without a separate "who am I" call; the actions themselves are
           // still organizer-checked server-side.
-          return reply.send({ ...data, viewer_is_organizer: tournament.organizer_id === request.user!.id });
+          const isOrganizer = tournament.organizer_id === request.user!.id;
+          // Everyone who can see this page may enter results, so may also
+          // correct them while the round is open (PRD RES-08).
+          const correctable = data.round.status === 'active'
+            || (isOrganizer && await closedResultsCorrectable(id));
+          return reply.send({
+            ...data,
+            viewer_is_organizer: isOrganizer,
+            results_correctable: correctable,
+            closing_starts_top_cut: data.round.status === 'active' && data.round.phase === 'swiss'
+              && rn >= tournament.total_rounds && tournament.top_cut > 0,
+          });
         } catch (err) {
           return handleError(err, reply);
         }

@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import type { Standing, TournamentPlayerView } from '@dueltrack/shared';
-import { getPlayers } from '../api/tournaments';
+import type { Result, Standing, TournamentPlayerView } from '@dueltrack/shared';
 import { getPairings, PairingsResponse } from '../api/pairings';
-import { getStandings } from '../api/standings';
+import { type CacheFallback, cacheBannerText, loadPlayersWithFallback, loadStandingsWithFallback } from './roundData';
 import { ApiError } from '../api/client';
-import { getCachedPlayers, getCachedStandings, setCachedPlayers, setCachedStandings } from '../offline/standingsCache';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { getQueuedStatusForTournament, QUEUE_UPDATED_EVENT, QueuedStatusEntry } from '../offline/syncQueue';
 import { AppHeader } from '../components/AppHeader';
@@ -15,59 +13,6 @@ import { PublishStandings } from '../components/PublishStandings';
 import { renderResultCell } from '../components/ResultEntry';
 import { AdvanceRound } from '../components/AdvanceRound';
 import type { AdvanceRoundResponse } from '../api/pairings';
-
-interface CacheFallback<T> {
-  data: T;
-  fromCache: boolean;
-  fetchedAt?: number;
-}
-
-// Always tries the network first; falls back to the IndexedDB cache only on a
-// genuine failure (thrown error, or we already know we're offline) — never
-// blends live and cached data silently, so RoundPage can show a banner
-// whenever fromCache is true.
-async function loadPlayersWithFallback(tournamentId: string): Promise<CacheFallback<TournamentPlayerView[]>> {
-  if (navigator.onLine) {
-    try {
-      const data = await getPlayers(tournamentId);
-      await setCachedPlayers(tournamentId, data);
-      return { data, fromCache: false };
-    } catch {
-      // fall through to cache below
-    }
-  }
-  const cached = await getCachedPlayers(tournamentId);
-  if (cached) return { data: cached.data, fromCache: true, fetchedAt: cached.fetchedAt };
-  throw new ApiError(0, 'PLAYERS_UNAVAILABLE');
-}
-
-async function loadStandingsWithFallback(
-  tournamentId: string,
-  roundNum: number,
-): Promise<CacheFallback<Standing[]>> {
-  if (navigator.onLine) {
-    try {
-      const data = await getStandings(tournamentId, roundNum);
-      await setCachedStandings(tournamentId, roundNum, data);
-      return { data, fromCache: false };
-    } catch (err) {
-      // STANDINGS_NOT_FOUND is the normal state for a round that hasn't
-      // closed yet — a real empty state, not a failure to fall back from.
-      if (err instanceof ApiError && err.status === 404) return { data: [], fromCache: false };
-      // any other failure (network error, 5xx) falls through to cache below
-    }
-  }
-  const cached = await getCachedStandings(tournamentId, roundNum);
-  if (cached) return { data: cached.data, fromCache: true, fetchedAt: cached.fetchedAt };
-  return { data: [], fromCache: false };
-}
-
-function formatRelativeTime(fetchedAt: number): string {
-  const minutes = Math.max(0, Math.round((Date.now() - fetchedAt) / 60_000));
-  if (minutes < 1) return 'just now';
-  if (minutes === 1) return '1 minute ago';
-  return `${minutes} minutes ago`;
-}
 
 export function RoundPage() {
   const { tournamentId, roundNumber } = useParams<{ tournamentId: string; roundNumber: string }>();
@@ -91,6 +36,10 @@ export function RoundPage() {
   // discards (concurrent navigation) can't move it.
   const generation = useRef(0);
   const loadingRef = useRef(true);
+  const playersLoaded = useRef<CacheFallback<TournamentPlayerView[]> | null>(null);
+  // The round this page shows now: a reply for one the user has left must
+  // not replace it.
+  const shownRound = useRef('');
 
   const [playersById, setPlayersById] = useState<Map<string, string>>(new Map());
   const [pairingsData, setPairingsData] = useState<PairingsResponse | null>(null);
@@ -140,6 +89,7 @@ export function RoundPage() {
     if (!tournamentId || !roundNum) return;
     let cancelled = false;
     generation.current++;
+    shownRound.current = `${tournamentId}/${roundNum}`;
     setLoading(true);
     setLoadError(null);
 
@@ -152,6 +102,7 @@ export function RoundPage() {
     ])
       .then(([playersResult, pairings, standingsResult]) => {
         if (cancelled) return;
+        playersLoaded.current = playersResult;
         setPlayersById(new Map(playersResult.data.map((p) => [p.id, p.display_name])));
         setPairingsData(pairings);
         setStandings(standingsResult.data);
@@ -165,15 +116,7 @@ export function RoundPage() {
             new Set([...prev, ...pairings.pairings.filter((p) => p.has_result).map((p) => p.id)]),
         );
 
-        const cachedParts = [
-          playersResult.fromCache && playersResult.fetchedAt != null
-            ? `players (${formatRelativeTime(playersResult.fetchedAt)})`
-            : null,
-          standingsResult.fromCache && standingsResult.fetchedAt != null
-            ? `standings (${formatRelativeTime(standingsResult.fetchedAt)})`
-            : null,
-        ].filter((v): v is string => v !== null);
-        setCacheBanner(cachedParts.length > 0 ? `Showing cached ${cachedParts.join(' and ')} — offline` : null);
+        setCacheBanner(cacheBannerText(playersResult, standingsResult));
       })
       .catch((err) => {
         if (cancelled) return;
@@ -207,7 +150,7 @@ export function RoundPage() {
   async function checkForResults() {
     // A full load is already fetching fresh data (e.g. the reload a check
     // just triggered) — another check now would only trigger a second one.
-    if (!tournamentId || loadingRef.current) return;
+    if (!tournamentId || loadingRef.current || shownRound.current !== `${tournamentId}/${roundNum}`) return;
     const gen = ++generation.current;
     try {
       const fresh = await getPairings(tournamentId, roundNum);
@@ -224,6 +167,64 @@ export function RoundPage() {
       );
     } catch {
       // Best-effort background refresh — the next tick or a reload retries.
+    }
+  }
+
+  function showResult(pairingId: string, stored: Result) {
+    // Only the score, as the pairings endpoint gives it: a correction sends
+    // this back as `expected`.
+    const { outcome, player1_game_wins, player2_game_wins, games_drawn } = stored;
+    const result = { outcome, player1_game_wins, player2_game_wins, games_drawn };
+    setPairingsData(
+      (prev) => prev && { ...prev, pairings: prev.pairings.map((p) => (p.id === pairingId ? { ...p, result } : p)) },
+    );
+  }
+
+  function handleSubmitted(pairingId: string, result?: Result) {
+    setEnteredPairingIds((prev) => new Set(prev).add(pairingId));
+    // From the reply, not a re-read: every device at a venue can share one
+    // IP address, and with it the pairings rate limit.
+    if (result) {
+      generation.current++; // a check already under way predates this result
+      showResult(pairingId, result);
+    }
+  }
+
+  // Entered here (synced from the offline queue, or found already recorded)
+  // but with no score to show yet: re-read the round once, after a pause, as
+  // a queue of results arrives one at a time. Only while the round is open:
+  // on a closed one checkForResults reloads the page under the user.
+  const unscored =
+    pairingsData?.round.status === 'active'
+      ? pairingsData.pairings.filter((p) => enteredPairingIds.has(p.id) && !p.result).length
+      : 0;
+  useEffect(() => {
+    if (unscored === 0) return;
+    const id = window.setTimeout(() => void checkForResults(), 1_000);
+    return () => window.clearTimeout(id);
+  }, [unscored, tournamentId, roundNum]);
+
+  // Re-reads pairings and standings in place (no "Loading…"), so the row that
+  // was corrected keeps its message and focus. Resolves to whether that
+  // worked; the correction itself is shown either way.
+  async function refreshAfterCorrection(pairingId: string, corrected?: Result): Promise<boolean> {
+    if (shownRound.current !== `${tournamentId}/${roundNum}` || !tournamentId) return false;
+    const gen = ++generation.current;
+    if (corrected) showResult(pairingId, corrected);
+    try {
+      const [fresh, freshStandings] = await Promise.all([
+        getPairings(tournamentId, roundNum),
+        loadStandingsWithFallback(tournamentId, roundNum),
+      ]);
+      if (generation.current !== gen) return false; // something newer took over
+      setPairingsData(fresh);
+      if (freshStandings.failed) return false; // keep the ones on screen
+      setStandings(freshStandings.data);
+      setStandingsFromCache(freshStandings.fromCache);
+      setCacheBanner(cacheBannerText(playersLoaded.current, freshStandings));
+      return !freshStandings.fromCache;
+    } catch {
+      return false;
     }
   }
 
@@ -347,6 +348,7 @@ export function RoundPage() {
             tournamentId={tournamentId}
             roundNumber={pairingsData.round.round_number}
             phase={pairingsData.round.phase}
+            startsTopCut={pairingsData.closing_starts_top_cut}
             missingResults={missingResults}
             isOnline={isOnline}
             onCheckResults={checkForResults}
@@ -382,8 +384,14 @@ export function RoundPage() {
                             player2Name: nameFor(pairing.player2_id),
                             entered: enteredPairingIds.has(pairing.id),
                             queuedStatus: queuedStatus.get(pairing.id),
-                            onSubmitted: () =>
-                              setEnteredPairingIds((prev) => new Set(prev).add(pairing.id)),
+                            onSubmitted: (result) => handleSubmitted(pairing.id, result),
+                            correction: {
+                              allowed: pairingsData.results_correctable,
+                              phase: pairingsData.round.phase,
+                              closed: pairingsData.round.status !== 'active',
+                              isOnline,
+                              onCorrected: (corrected) => refreshAfterCorrection(pairing.id, corrected),
+                            },
                           })}
                     </td>
                   </tr>

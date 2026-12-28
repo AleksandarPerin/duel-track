@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { advanceRound, getPairings, startTournament } from './pairings';
 import { getStandings, publishStandings } from './standings';
-import { submitResult } from './results';
+import { correctResult, submitResult } from './results';
 import { getMyAssignments } from './profile';
 import { getAuditLog } from './audit';
 import { register, logout } from './auth';
@@ -72,6 +72,17 @@ describe('round API calls', () => {
   it('reads the caller’s tournaments from their profile', async () => {
     await getMyAssignments();
     expect(call('/api/profile/assignments').method).toBe('GET');
+  });
+});
+
+describe('result correction', () => {
+  it('PATCHes the result with the reason and the result it replaces', async () => {
+    const body = {
+      outcome: 'player2_win' as const, player1_game_wins: 0, player2_game_wins: 2, games_drawn: 0, reason: 'Wrong slip',
+      expected: { outcome: 'player1_win' as const, player1_game_wins: 2, player2_game_wins: 0, games_drawn: 0 },
+    };
+    await correctResult(T, 'p7', body);
+    expect(call(`/api/tournaments/${T}/pairings/p7/result`)).toMatchObject({ method: 'PATCH', body });
   });
 });
 

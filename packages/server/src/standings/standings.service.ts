@@ -51,15 +51,32 @@ export async function loadMatchRecords(
   }));
 }
 
+// is_active as it was when `roundNumber` closed: a player who dropped in a
+// later round was still in the event then, so recalculating an old round
+// (a corrected result) must not rank them behind everyone else.
 export async function loadAllPlayers(
   tournamentId: string,
+  roundNumber: number,
   client: PoolClient,
 ): Promise<PlayerInfo[]> {
-  const { rows } = await client.query<{ id: string; status: string }>(
-    `SELECT id, status FROM tournament_players WHERE tournament_id = $1 ORDER BY sort_seed`,
-    [tournamentId],
+  const { rows } = await client.query<PlayerInfo>(
+    `SELECT id, (status = 'active' OR COALESCE(drop_round > $2, FALSE)) AS is_active
+     FROM tournament_players WHERE tournament_id = $1 ORDER BY sort_seed`,
+    [tournamentId, roundNumber],
   );
-  return rows.map((r) => ({ id: r.id, is_active: r.status === 'active' }));
+  return rows;
+}
+
+// Computes and stores the standings after `roundNumber`; an existing row
+// keeps its is_published. Runs in the caller's transaction.
+export async function saveRoundStandings(
+  tournamentId: string,
+  roundNumber: number,
+  client: PoolClient,
+): Promise<void> {
+  const players = await loadAllPlayers(tournamentId, roundNumber, client);
+  const records = await loadMatchRecords(tournamentId, roundNumber, client);
+  await writeStandings(tournamentId, roundNumber, players, records, client);
 }
 
 export async function writeStandings(
@@ -145,12 +162,27 @@ export async function publishRoundStandings(
   tournamentId: string,
   roundNumber: number,
 ): Promise<boolean> {
-  const result = await pool.query(
-    `UPDATE standings SET is_published = TRUE
-     WHERE tournament_id = $1 AND round_number = $2 AND is_published = FALSE`,
-    [tournamentId, roundNumber],
-  );
-  if ((result.rowCount ?? 0) > 0) return true;
+  const client = await pool.connect();
+  let changed: number;
+  try {
+    await client.query('BEGIN');
+    // A corrected result rewrites these same rows under this lock; without
+    // it the two could each hold rows the other needs.
+    await client.query('SELECT 1 FROM tournaments WHERE id = $1 FOR UPDATE', [tournamentId]);
+    const result = await client.query(
+      `UPDATE standings SET is_published = TRUE
+       WHERE tournament_id = $1 AND round_number = $2 AND is_published = FALSE`,
+      [tournamentId, roundNumber],
+    );
+    await client.query('COMMIT');
+    changed = result.rowCount ?? 0;
+  } catch (err) {
+    await client.query('ROLLBACK').catch((e) => console.error('ROLLBACK failed in publishRoundStandings', e));
+    throw err;
+  } finally {
+    client.release();
+  }
+  if (changed > 0) return true;
 
   const { rowCount } = await pool.query(
     'SELECT 1 FROM standings WHERE tournament_id = $1 AND round_number = $2 LIMIT 1',

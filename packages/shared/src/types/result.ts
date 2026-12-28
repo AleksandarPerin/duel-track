@@ -22,3 +22,16 @@ export interface ResultInput {
   games_drawn: number;
   outcome: ResultOutcome;
 }
+
+export interface ResultCorrectionInput extends ResultInput {
+  // Required once the round is closed (PRD RES-02).
+  reason?: string;
+  // The result the caller saw; if it has changed since, the correction is refused.
+  expected?: ResultInput;
+}
+
+export interface ResultCorrection {
+  result: Result;
+  corrected: boolean; // false: the stored result was already this one
+  recalculated_rounds: number[]; // Swiss rounds whose standings were rewritten
+}

@@ -40,6 +40,20 @@ describe('describeAuditEntry', () => {
     expect(describeAuditEntry(e)).toBe('Entered result for Round 2, Table 4: Alice vs Bob — Bob won 2–1');
   });
 
+  it('shows a corrected result as old and new, with the reason when there is one', () => {
+    const detail = {
+      previous: { outcome: 'player1_win', player1_game_wins: 2, player2_game_wins: 0, games_drawn: 0 },
+      corrected: { outcome: 'draw', player1_game_wins: 1, player2_game_wins: 1, games_drawn: 1 },
+      reason: null as string | null,
+    };
+    const context = { round_number: 2, table_number: 4, player1_name: 'Alice', player2_name: 'Bob' };
+    const text = 'Corrected result for Round 2, Table 4: Alice vs Bob — was Alice won 2–0, now draw 1–1–1';
+    expect(describeAuditEntry(entry('result.corrected', detail, context))).toBe(text);
+    expect(describeAuditEntry(entry('result.corrected', { ...detail, reason: 'Wrong slip' }, context))).toBe(`${text} — reason: "Wrong slip"`);
+    // A malformed entry still renders.
+    expect(describeAuditEntry(entry('result.corrected'))).toContain('was unknown outcome, now unknown outcome');
+  });
+
   it('falls back to generic labels when a result has no resolvable pairing context', () => {
     const e = entry('result.entered', { outcome: 'player1_win', player1_game_wins: 2, player2_game_wins: 0 });
     expect(describeAuditEntry(e)).toBe('Entered result: Player 1 vs Player 2 — Player 1 won 2–0');

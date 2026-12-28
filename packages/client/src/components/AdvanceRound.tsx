@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { closeRoundQuestion } from './closeRoundQuestion';
 import { advanceRound, AdvanceRoundResponse } from '../api/pairings';
 import { ApiError } from '../api/client';
 
@@ -32,6 +33,7 @@ export function AdvanceRound({
   tournamentId,
   roundNumber,
   phase,
+  startsTopCut,
   missingResults,
   isOnline,
   onCheckResults,
@@ -40,6 +42,7 @@ export function AdvanceRound({
   tournamentId: string;
   roundNumber: number;
   phase: string;
+  startsTopCut: boolean;
   // Non-bye pairings with no server-confirmed result. Results still waiting
   // in the offline queue count as missing — the server doesn't have them.
   missingResults: number;
@@ -129,12 +132,7 @@ export function AdvanceRound({
     }
   }
 
-  // Elimination rounds never write standings (only Swiss rounds do), so the
-  // confirm must not promise any.
-  const question =
-    phase === 'elimination'
-      ? `Close Round ${roundNumber}? Its results become final and the winners advance to the next bracket round — or, after the final, the tournament ends. This can't be undone.`
-      : `Close Round ${roundNumber}? Its results become final, standings are calculated, and the next round is paired — after the last round, the top cut starts or the tournament ends. This can't be undone.`;
+  const question = closeRoundQuestion(roundNumber, phase, startsTopCut);
 
   return (
     <section className="advance-round" aria-label="Close this round">

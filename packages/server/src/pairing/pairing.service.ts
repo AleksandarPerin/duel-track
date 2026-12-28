@@ -4,7 +4,7 @@ import { AppError } from '../errors/AppError';
 import { generatePairings, assignTables } from './engine';
 import type { PlayerRecord, PriorMatch } from './types';
 import type { Round, Pairing } from '@dueltrack/shared';
-import { loadMatchRecords, loadAllPlayers, writeStandings } from '../standings/standings.service';
+import { saveRoundStandings } from '../standings/standings.service';
 import { generateEliminationRound1, advanceEliminationRound } from './elimination.service';
 
 const MIN_PLAYERS = 8;
@@ -216,9 +216,7 @@ async function closeRoundAndContinue(
     throw new AppError('RESULTS_INCOMPLETE', `${recheck[0]!.count} pairing(s) missing results`);
   }
 
-  const allPlayers = await loadAllPlayers(tournamentId, client);
-  const records = await loadMatchRecords(tournamentId, currentRound, client);
-  await writeStandings(tournamentId, currentRound, allPlayers, records, client);
+  await saveRoundStandings(tournamentId, currentRound, client);
 
   if (currentRound >= totalRounds) {
     if (topCut > 0) {
@@ -485,7 +483,13 @@ export async function getRoundPairings(
   // page load") tell the two apart without a second round-trip.
   const { rows: pRows } = await pool.query<Pairing>(
     `SELECT p.id, p.round_id, p.table_number, p.player1_id, p.player2_id, p.is_bye, p.override_note,
-            (r.id IS NOT NULL) AS has_result
+            (r.id IS NOT NULL) AS has_result,
+            CASE WHEN r.id IS NOT NULL THEN json_build_object(
+              'outcome', r.outcome,
+              'player1_game_wins', r.player1_game_wins,
+              'player2_game_wins', r.player2_game_wins,
+              'games_drawn', r.games_drawn
+            ) END AS result
      FROM pairings p
      LEFT JOIN results r ON r.pairing_id = p.id
      WHERE p.round_id = $1 ORDER BY p.table_number`,
