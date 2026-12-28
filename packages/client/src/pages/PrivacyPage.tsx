@@ -51,6 +51,10 @@ export function PrivacyPage() {
         <li>Anyone with the link to a tournament can see the players’ names, pairings, results and standings.</li>
         <li>The organizer can also see the email addresses given for that tournament.</li>
         <li>
+          An organizer who knows the email address of your account can add you as a judge, and then sees your account’s
+          name.
+        </li>
+        <li>
           Two companies store data for DuelTrack: <strong>Render</strong> (the server and database, in Frankfurt,
           Germany) and <strong>Brevo</strong> (sends the emails). Render is a US company, so some data may be handled in
           the US, under the EU–US Data Privacy Framework or the EU’s standard contract terms.

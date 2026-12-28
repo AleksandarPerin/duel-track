@@ -6,6 +6,7 @@ import { writeAuditLog } from '../audit/audit.service';
 import { AssignJudgeSchema } from './judge.schemas';
 import { assignJudge, removeJudge, listJudges } from './judge.service';
 import { perUser } from '../middleware/rateLimits';
+import { createJudgeLookupLimit } from './judgeLookupLimit';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -44,6 +45,8 @@ async function safeAudit(
 }
 
 const judgeRoutes: FastifyPluginAsync = async (fastify) => {
+  const judgeLookupLimit = createJudgeLookupLimit(fastify);
+
   fastify.get<{ Params: { id: string } }>('/:id/judges', {
     config: { rateLimit: JUDGE_RATE_LIMIT },
     preHandler: authenticate,
@@ -73,8 +76,12 @@ const judgeRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       const user = request.user!;
+      if ('email' in parsed.data) {
+        const wait = await judgeLookupLimit(request);
+        if (wait !== null) return reply.code(429).header('retry-after', wait).send({ error: 'TOO_MANY_JUDGE_LOOKUPS' });
+      }
       try {
-        const judge = await assignJudge(id, user.id, parsed.data.user_id);
+        const judge = await assignJudge(id, user.id, parsed.data);
 
         await safeAudit(request.log, {
           tournamentId: id,

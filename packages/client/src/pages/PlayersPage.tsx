@@ -216,6 +216,12 @@ export function PlayersPage() {
               )}
             </p>
 
+            {(!getSessionUserId() || tournament.organizer_id === getSessionUserId()) && (
+              <p>
+                <Link to={`/t/${tournamentId}/judges`}>Judges</Link>
+              </p>
+            )}
+
             <RoundsSection
               tournament={tournament}
               editable={editable}

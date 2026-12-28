@@ -2,6 +2,17 @@ import { pool } from '../db/pool';
 import { lockTournamentUserPair } from '../db/advisoryLock';
 import { AppError } from '../errors/AppError';
 import type { TournamentJudgeView } from '@dueltrack/shared';
+import type { AssignJudgeInput } from './judge.schemas';
+
+// A guest player, or a waiting sign-up without an account, with this email.
+// `t` and `email` are SQL, never input. Only a warning: the judge/player rule binds accounts, so the organizer decides
+// (product decision 2026-10-27, as for sign-ups).
+const matchesPlayer = (t: string, email: string) => `(EXISTS (
+  SELECT 1 FROM tournament_players g
+  WHERE g.tournament_id = ${t} AND g.user_id IS NULL AND lower(g.guest_email) = ${email}
+) OR EXISTS (
+  SELECT 1 FROM tournament_registrations tr
+  WHERE tr.tournament_id = ${t} AND tr.user_id IS NULL AND tr.status = 'pending' AND lower(tr.guest_email) = ${email}))`;
 
 async function assertOrganizer(tournamentId: string, organizerId: string): Promise<void> {
   const { rows } = await pool.query<{ organizer_id: string }>(
@@ -15,12 +26,24 @@ async function assertOrganizer(tournamentId: string, organizerId: string): Promi
   }
 }
 
+// An unconfirmed address may not belong to whoever signed up with it, so it
+// counts as no account.
+async function findAccount(email: string): Promise<string> {
+  const { rows } = await pool.query<{ id: string }>(
+    'SELECT id FROM users WHERE email = $1 AND email_verified_at IS NOT NULL AND deleted_at IS NULL',
+    [email],
+  );
+  if (!rows[0]) throw new AppError('USER_NOT_FOUND', 'User not found');
+  return rows[0].id;
+}
+
 export async function assignJudge(
   tournamentId: string,
   organizerId: string,
-  targetUserId: string,
+  target: AssignJudgeInput,
 ): Promise<TournamentJudgeView> {
   await assertOrganizer(tournamentId, organizerId);
+  const targetUserId = 'email' in target ? await findAccount(target.email) : target.user_id;
 
   if (targetUserId === organizerId) {
     throw new AppError('INVALID_JUDGE', 'The organizer cannot be assigned as a judge');
@@ -64,9 +87,10 @@ export async function assignJudge(
       );
     }
 
-    const { rows: userRows } = await client.query<{ display_name: string; email: string }>(
-      'SELECT display_name, email FROM users WHERE id = $1 AND deleted_at IS NULL FOR KEY SHARE',
-      [targetUserId],
+    const { rows: userRows } = await client.query<{ display_name: string; email: string; email_matches_player: boolean }>(
+      `SELECT display_name, email, ${matchesPlayer('$2', 'users.email')} AS email_matches_player
+       FROM users WHERE id = $1 AND deleted_at IS NULL AND email_verified_at IS NOT NULL FOR KEY SHARE`,
+      [targetUserId, tournamentId],
     );
     const user = userRows[0];
     if (!user) throw new AppError('USER_NOT_FOUND', 'User not found');
@@ -82,7 +106,7 @@ export async function assignJudge(
     if (!row) throw new AppError('JUDGE_ALREADY_ASSIGNED', 'User is already a judge for this tournament');
 
     await client.query('COMMIT');
-    return { ...row, display_name: user.display_name, email: user.email };
+    return { ...row, ...user };
   } catch (err) {
     originalError = err;
     try {
@@ -118,7 +142,7 @@ export async function listJudges(
 
   const { rows } = await pool.query<TournamentJudgeView>(
     `SELECT tj.tournament_id, tj.user_id, tj.assigned_by, tj.created_at,
-            u.display_name, u.email
+            u.display_name, u.email, ${matchesPlayer('tj.tournament_id', 'u.email')} AS email_matches_player
      FROM tournament_judges tj
      JOIN users u ON u.id = tj.user_id
      WHERE tj.tournament_id = $1

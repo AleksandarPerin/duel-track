@@ -23,6 +23,11 @@
   padding: var(--space-4) var(--space-3);
 }
 
+.form-card + [role='alert'],
+.form-card + [role='status']:not(:empty) {
+  margin-top: var(--space-3);
+}
+
 .form-card .button--primary {
   width: 100%;
 }
