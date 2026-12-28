@@ -1,3 +1,6 @@
+import { execFile } from 'node:child_process';
+import path from 'node:path';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { generatePairings } from './engine';
 import type { PlayerRecord, PriorMatch } from './types';
@@ -44,21 +47,13 @@ describe('pairing across point groups', () => {
     }
   });
 
-  // Computing time, not clock time: a busy machine must not fail this.
-  it('stays under 3 seconds in a late round of a 512-player event', () => {
-    const players = Array.from({ length: 512 }, (_, i) => player(`p${i}`, 0, (i * 7919) % 100_003));
-    const prior: PriorMatch[] = [];
-    for (let round = 1; round <= 9; round++) {
-      const start = process.cpuUsage();
-      const { matches } = generatePairings(players, prior);
-      const { user, system } = process.cpuUsage(start);
-      expect((user + system) / 1_000, `round ${round}, ms`).toBeLessThan(3_000);
-      expect(matches).toHaveLength(256);
-      for (const m of matches) players.find((p) => p.id === m.player1_id)!.match_points += 3;
-      prior.push(...matches);
-    }
-    expect(new Set(prior.map((m) => [m.player1_id, m.player2_id].sort().join())).size).toBe(prior.length);
-  }, 40_000);
+  it('takes under 3 seconds in every round of a 512-player event, without rematches', async () => {
+    const script = path.resolve(import.meta.dirname, '../../test/pairingSpeed.mts');
+    const { stdout } = await promisify(execFile)(process.execPath, ['--import', 'tsx', script]);
+    const { times, matches, rematches } = JSON.parse(stdout) as { times: number[]; matches: number; rematches: number };
+    expect([times.length, matches, rematches]).toEqual([9, 9 * 256, 0]);
+    expect(Math.max(...times), `ms per round: ${times.join(', ')}`).toBeLessThan(3_000);
+  }, 60_000);
 
   it('pairs everyone even when the points are far apart', () => {
     const players = Array.from({ length: 30 }, (_, i) => player(`p${i}`, i, i * 37 + 1));
