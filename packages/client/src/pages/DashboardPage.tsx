@@ -108,7 +108,7 @@ function AssignmentRow({ assignment }: { assignment: TournamentAssignmentView })
           {is_organizer ? 'Organizer' : 'Judge'}
         </span>
         {is_organizer && (
-          <Link className="assignment-card__log-link" to={`/t/${tournament_id}/audit`}>
+          <Link className="assignment-card__log-link tap-link" to={`/t/${tournament_id}/audit`}>
             Activity log
           </Link>
         )}

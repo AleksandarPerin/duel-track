@@ -196,7 +196,7 @@ export function PlayersPage() {
       <AppHeader />
       <main className="page">
         <p>
-          <Link to="/dashboard">← Your tournaments</Link>
+          <Link className="tap-link" to="/dashboard">← Your tournaments</Link>
         </p>
         <h1>Players</h1>
         {loadError && <p role="alert">{loadError}</p>}
@@ -218,7 +218,7 @@ export function PlayersPage() {
 
             {(!getSessionUserId() || tournament.organizer_id === getSessionUserId()) && (
               <p>
-                <Link to={`/t/${tournamentId}/judges`}>Judges</Link>
+                <Link className="tap-link" to={`/t/${tournamentId}/judges`}>Judges</Link>
               </p>
             )}
 
@@ -247,7 +247,7 @@ export function PlayersPage() {
             )}
             {editable && tournament.status === 'registration' && (
               <p>
-                <Link to={`/t/${tournamentId}/registrations`}>
+                <Link className="tap-link" to={`/t/${tournamentId}/registrations`}>
                   Sign-up link and requests
                 </Link>
               </p>

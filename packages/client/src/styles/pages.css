@@ -1,0 +1,285 @@
+/* The parts that only some pages have: tables, tournament cards, sign-ups,
+   the activity log. */
+
+/* ── tables ─────────────────────────────────────────────────────────── */
+
+.table-scroll {
+  overflow-x: auto;
+  margin-bottom: var(--space-4);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.625rem var(--space-3) 0.625rem var(--space-1);
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+th {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--color-text-muted);
+}
+
+/* The table number or the rank. */
+td:first-child {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.standings-table td:nth-child(2) {
+  font-weight: 700;
+}
+
+/* ── dashboard ──────────────────────────────────────────────────────── */
+
+.assignment-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.assignment-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.assignment-card__main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.assignment-card__name {
+  font-weight: 600;
+}
+
+.assignment-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.assignment-card__log-link {
+  font-size: 0.85rem;
+}
+
+.assignment-card__no-round {
+  font-size: 0.9rem;
+}
+
+.assignment-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* .button--primary defaults to width:100% for standalone form-submit use —
+   wrong here, where it sits inline next to other buttons/text and would
+   otherwise skew this row's flex-shrink/wrap behavior on narrow screens. */
+.assignment-card__actions .button--primary {
+  width: auto;
+}
+
+.badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid;
+  border-radius: 999px;
+}
+
+.badge--organizer {
+  color: var(--color-accent);
+}
+
+.badge--judge {
+  color: var(--color-judge);
+}
+
+@media (min-width: 640px) {
+  .assignment-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+/* ── registrations (signup link + approval queue) ──────────────────────── */
+
+.registration-link {
+  margin-bottom: var(--space-4);
+}
+
+.registration-link__row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.registration-link__row input {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+  font-size: 0.85rem;
+}
+
+.registration-list {
+  list-style: none;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.registration-row {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.registration-row__main {
+  display: flex;
+  flex-direction: column;
+}
+
+.registration-row__name {
+  font-weight: 600;
+}
+
+.registration-row__email {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.registration-row__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.registration-row [role='alert'] {
+  flex-basis: 100%;
+}
+
+.registration-row__warning {
+  flex-basis: 100%;
+  order: 1;
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  font-size: 0.9rem;
+}
+
+.publish-standings {
+  margin-bottom: var(--space-3);
+}
+
+.publish-standings__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Same reasoning as .assignment-card__actions: inline next to text/buttons,
+   not a standalone full-width form submit. */
+.publish-standings__actions .button--primary {
+  width: auto;
+}
+
+/* ── activity (audit) log ──────────────────────────────────────────────── */
+
+.audit-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.audit-log__entry {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.audit-log__entry:last-child {
+  border-bottom: none;
+}
+
+.audit-log__what {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.audit-log__meta {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.audit-log__more {
+  margin-top: var(--space-3);
+}
+
+.audit-log__end {
+  margin-top: var(--space-3);
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+/* ── close round (organizer) ───────────────────────────────────────────── */
+
+.advance-round {
+  margin: var(--space-3) 0;
+}
+
+.advance-round__actions {
+  margin-bottom: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Same reasoning as .assignment-card__actions: inline next to text/buttons,
+   not a standalone full-width form submit. */
+.advance-round__actions .button--primary {
+  width: auto;
+}
+
+/* Empty but still rendered: display:none would drop the live region from
+   the accessibility tree, and its first text might then go unannounced. */
+.advance-round__status:empty {
+  margin: 0;
+}

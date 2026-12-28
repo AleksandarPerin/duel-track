@@ -7,6 +7,9 @@ import { completePendingLogout } from './api/auth';
 import { primeCsrfToken } from './api/client';
 import { clearCachedNames } from './offline/standingsCache';
 import { flushQueue } from './offline/syncQueue';
+import { startTheme } from './theme';
+
+startTheme();
 
 // Booting offline makes the priming fetch reject; ensureCsrfToken() retries
 // it later regardless, so the boot-time call just needs to not surface an

@@ -127,7 +127,7 @@ function Judges({ tournamentId }: { tournamentId: string }) {
       <AppHeader />
       <main className="page">
         <p>
-          <Link to={`/t/${tournamentId}/players`}>← Players</Link>
+          <Link className="tap-link" to={`/t/${tournamentId}/players`}>← Players</Link>
         </p>
         <h1>Judges</h1>
         {tournament && <p className="players-page__tournament">{tournament.name}</p>}

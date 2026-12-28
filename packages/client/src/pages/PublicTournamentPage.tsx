@@ -5,6 +5,7 @@ import { getTournamentExport } from '../api/publicTournament';
 import { ApiError } from '../api/client';
 import { commonErrorMessage } from '../api/errorMessages';
 import { RoundTimer } from '../components/RoundTimer';
+import { ThemeButton } from '../components/ThemeButton';
 import { formatPercent } from '../format';
 
 const PUBLIC_REFRESH_MS = 30_000;
@@ -169,8 +170,9 @@ export function PublicTournamentPage() {
   if (error) {
     return (
       <main className="page page--centered">
+        <ThemeButton corner />
         <div className="auth-card">
-          <h1>DuelTrack</h1>
+          <h1 className="auth-card__brand">DuelTrack</h1>
           <p role="alert">{error}</p>
         </div>
       </main>
@@ -180,8 +182,9 @@ export function PublicTournamentPage() {
   if (!data) {
     return (
       <main className="page page--centered">
+        <ThemeButton corner />
         <div className="auth-card">
-          <h1>DuelTrack</h1>
+          <h1 className="auth-card__brand">DuelTrack</h1>
           <p>Loading tournament…</p>
         </div>
       </main>
@@ -190,6 +193,7 @@ export function PublicTournamentPage() {
 
   return (
     <main className="page">
+      <ThemeButton corner />
       <h1>{data.tournament.name}</h1>
       <p className="auth-card__subtitle">
         {data.tournament.format} · {data.tournament.rel_level}
@@ -227,22 +231,22 @@ export function PublicTournamentPage() {
                 </h2>
                 <RoundTimer status={round.status} startedAt={round.started_at} timerMinutes={round.timer_minutes} />
                 <div className="table-scroll">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Table</th>
-                        <th>Player 1</th>
-                        <th>Player 2</th>
-                        <th>Result</th>
+                  <table className="pairings-table" role="table">
+                    <thead role="rowgroup">
+                      <tr role="row">
+                        <th role="columnheader">Table</th>
+                        <th role="columnheader">Player 1</th>
+                        <th role="columnheader">Player 2</th>
+                        <th role="columnheader">Result</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                       {round.pairings.map((p) => (
-                        <tr key={p.id}>
-                          <td>{p.table_number}</td>
-                          <td>{p.player1_name}</td>
-                          <td>{p.is_bye ? 'BYE' : p.player2_name}</td>
-                          <td>
+                        <tr key={p.id} role="row">
+                          <td role="cell">{p.table_number}</td>
+                          <td role="cell">{p.player1_name}</td>
+                          <td role="cell">{p.is_bye ? 'BYE' : p.player2_name}</td>
+                          <td role="cell">
                             {p.is_bye
                               ? '—'
                               : p.result
@@ -267,7 +271,7 @@ export function PublicTournamentPage() {
                 )}
                 {round.standings.length > 0 && (
                   <div className="table-scroll">
-                    <table>
+                    <table className="standings-table">
                       <thead>
                         <tr>
                           <th>Rank</th>

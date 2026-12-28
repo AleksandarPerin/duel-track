@@ -11,7 +11,13 @@ export default defineConfig({
       registerType: 'autoUpdate',
       // Opening an API address (a PDF, signing in with Google) must reach the
       // server, not the cached app.
-      workbox: { navigateFallbackDenylist: [/^\/api\//] },
+      workbox: {
+        navigateFallbackDenylist: [/^\/api\//],
+        // The default (js, css, html) and what the design needs offline: the
+        // lettering and the drawings. Only the font files the CSS names are
+        // built, and all are used: names here need the extended Latin ones.
+        globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+      },
       // No runtimeCaching entries for /api/* — offline data access is handled
       // deliberately by the IndexedDB layer in src/offline/ (with its own
       // online-first-then-cache-fallback logic), not by the service worker.
@@ -21,8 +27,8 @@ export default defineConfig({
         name: 'DuelTrack',
         short_name: 'DuelTrack',
         description: 'DuelTrack — MtG Tournament Manager',
-        theme_color: '#4c1d95',
-        background_color: '#ffffff',
+        theme_color: '#11133a',
+        background_color: '#171a48',
         display: 'standalone',
         start_url: '/',
         icons: [
@@ -33,6 +39,11 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    // Older phones than Vite's default: it would write media queries as
+    // (width<=40rem), which they ignore, and with them the phone layout.
+    cssTarget: ['chrome87', 'safari14', 'ios14'],
+  },
   resolve: {
     alias: {
       '@dueltrack/shared': resolve(__dirname, '../shared/src/index.ts'),

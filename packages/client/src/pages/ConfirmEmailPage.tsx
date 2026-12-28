@@ -80,7 +80,8 @@ export function ConfirmEmailPage() {
         </button>
       </form>
       <p className="auth-card__footnote auth-card__switch">
-        <Link to="/login">Sign in</Link> · <Link to="/forgot-password">Forgot your password?</Link>
+        <Link className="tap-link" to="/login">Sign in</Link> ·{' '}
+        <Link className="tap-link" to="/forgot-password">Forgot your password?</Link>
       </p>
     </AuthCard>
   );

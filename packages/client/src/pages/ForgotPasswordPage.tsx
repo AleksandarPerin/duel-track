@@ -33,7 +33,7 @@ export function ForgotPasswordPage() {
 
   const backToSignIn = (
     <p className="auth-card__footnote auth-card__switch">
-      <Link to={`/login${redirectQuery(redirect)}`}>Back to sign in</Link>
+      <Link className="tap-link" to={`/login${redirectQuery(redirect)}`}>Back to sign in</Link>
     </p>
   );
 
