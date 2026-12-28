@@ -1,6 +1,6 @@
 import type WebSocket from 'ws';
 import { redis } from '../db/redis';
-import { createRedisClient } from '../db/createRedisClient';
+import { closeRedisClient, createRedisClient } from '../db/createRedisClient';
 
 // Fan-out is done via Redis pub/sub (not just an in-process Map) so that an
 // event published by whichever server instance handled the mutation reaches
@@ -51,7 +51,7 @@ subscriber.connect().catch((err) => {
 });
 
 export async function closeBroadcaster(): Promise<void> {
-  await subscriber.quit();
+  await closeRedisClient(subscriber);
 }
 
 export function joinTournamentRoom(tournamentId: string, socket: WebSocket): void {

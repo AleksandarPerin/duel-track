@@ -20,6 +20,7 @@
     "@fastify/cors": "^11.2.0",
     "@fastify/csrf-protection": "^8.0.0",
     "@fastify/rate-limit": "^11.0.0",
+    "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.2.0",
     "bcryptjs": "^3.0.3",
     "edmonds-blossom": "^1.0.0",

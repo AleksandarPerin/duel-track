@@ -7,6 +7,7 @@ import csrfProtection from '@fastify/csrf-protection';
 import websocket from '@fastify/websocket';
 import { pool, setPoolLogger } from './db/pool';
 import { redis } from './db/redis';
+import { closeRedisClient } from './db/createRedisClient';
 import authRoutes from './auth/auth.routes';
 import tournamentRoutes from './tournaments/tournament.routes';
 import pairingRoutes from './pairing/pairing.routes';
@@ -21,9 +22,13 @@ import publicRoutes from './public/public.routes';
 import archiveRoutes from './archive/archive.routes';
 import wsRoutes from './ws/ws.routes';
 import { closeBroadcaster } from './ws/broadcaster';
+import { closeSockets } from './ws/closeSockets';
 import apiTokensRoutes from './api-tokens/api-tokens.routes';
 import externalRoutes from './external/external.routes';
 import { resolveTrustProxy, trustProxyWarning } from './config/trustProxy';
+import { allowedOrigins } from './config/hosting';
+import { serializers } from './config/logging';
+import { WEB_APP_ROUTE, addSecurityHeaders, handleUnknownAddresses, serveWebApp } from './web/webApp';
 
 async function checkWithTimeout(p: Promise<unknown>, ms: number): Promise<boolean> {
   const timeout = new Promise<false>((resolve) => setTimeout(() => resolve(false), ms));
@@ -32,9 +37,7 @@ async function checkWithTimeout(p: Promise<unknown>, ms: number): Promise<boolea
 }
 
 export async function buildApp() {
-  if (process.env.NODE_ENV !== 'development' && !process.env.CORS_ORIGIN) {
-    throw new Error('CORS_ORIGIN must be set in non-development environments');
-  }
+  const origins = allowedOrigins(process.env);
 
   if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET environment variable is required');
   if (!process.env.JWT_REFRESH_SECRET) throw new Error('JWT_REFRESH_SECRET environment variable is required');
@@ -42,7 +45,10 @@ export async function buildApp() {
   const app = Fastify({
     // LOG_LEVEL overrides the default (e.g. the e2e server logs warnings and
     // errors so a CI failure shows the server side too).
-    logger: { level: process.env.LOG_LEVEL ?? (process.env.NODE_ENV === 'test' ? 'silent' : 'info') },
+    logger: {
+      level: process.env.LOG_LEVEL ?? (process.env.NODE_ENV === 'test' ? 'silent' : 'info'),
+      serializers,
+    },
     // request.ip (the rate-limit key) comes from X-Forwarded-For only when the
     // peer is a proxy listed in TRUST_PROXY; unset trusts none.
     trustProxy: resolveTrustProxy(process.env),
@@ -54,18 +60,19 @@ export async function buildApp() {
   // Wire pool errors through the structured Fastify logger
   setPoolLogger((msg, err) => app.log.error({ err }, msg));
 
-  // app.close() releases the shared Postgres pool and Redis clients, so a
-  // test file that closes the app can exit cleanly. (index.ts installs no
-  // shutdown handler, so production never calls close() today.)
+  // app.close() releases the shared Postgres pool and Redis clients, on
+  // shutdown (index.ts) and so that a test file that closes the app can exit.
   app.addHook('onClose', async () => {
-    await Promise.allSettled([pool.end(), redis.quit(), closeBroadcaster()]);
+    await Promise.allSettled([pool.end(), closeRedisClient(redis), closeBroadcaster()]);
   });
+
+  addSecurityHeaders(app);
 
   // Plugin registration order: cookie → cors → rate-limit → csrf
   await app.register(cookie);
 
   await app.register(cors, {
-    origin: process.env.CORS_ORIGIN?.split(',') ?? ['http://localhost:5173'],
+    origin: origins,
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
   });
@@ -73,17 +80,18 @@ export async function buildApp() {
   await app.register(rateLimit, { global: false, redis });
 
   // On top of each route's own limit. Not for /health, which has to answer
-  // when Redis is down.
+  // when Redis is down, nor for the web app's own files.
   const limitAll = app.createRateLimit({ ...IP_RATE_LIMIT, keyGenerator: allRequestsKey });
   app.addHook('onRequest', async (request, reply) => {
-    if (request.routeOptions.url === '/health') return;
+    const route = request.routeOptions.url;
+    if (route === '/health' || route === WEB_APP_ROUTE) return;
     const limit = await limitAll(request);
     if (!limit.isAllowed && limit.isExceeded) return sendRateLimited(reply, limit.ttlInSeconds);
   });
 
   await app.register(csrfProtection, { sessionPlugin: '@fastify/cookie' });
 
-  await app.register(websocket);
+  await app.register(websocket, { preClose: closeSockets });
 
   // Global error handler: log internals server-side; return a generic 500 to
   // callers for anything unexpected. Trusted Fastify plugin errors (CSRF
@@ -113,12 +121,13 @@ export async function buildApp() {
       checkWithTimeout(pool.query('SELECT 1'), TIMEOUT_MS),
       checkWithTimeout(redis.ping(), TIMEOUT_MS),
     ]);
-    const healthy = dbOk && redisOk;
-    if (!healthy) {
+    if (!dbOk || !redisOk) {
       request.log.warn({ dbOk, redisOk }, 'Health check degraded');
     }
-    return reply.code(healthy ? 200 : 503).send({
-      status: healthy ? 'ok' : 'degraded',
+    // The host takes a failing server offline and restarts it. That can't
+    // repair Redis, and would take the web app down with it.
+    return reply.code(dbOk ? 200 : 503).send({
+      status: !dbOk ? 'unavailable' : redisOk ? 'ok' : 'degraded',
       timestamp: new Date().toISOString(),
     });
   });
@@ -139,6 +148,10 @@ export async function buildApp() {
   await app.register(wsRoutes, { prefix: '/api/public' });
   await app.register(apiTokensRoutes, { prefix: '/api/api-tokens' });
   await app.register(externalRoutes, { prefix: '/api/external/v1' });
+
+  const clientDist = process.env.CLIENT_DIST;
+  if (clientDist) await serveWebApp(app, clientDist);
+  handleUnknownAddresses(app, !!clientDist);
 
   return app;
 }
