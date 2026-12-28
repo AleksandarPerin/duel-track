@@ -38,6 +38,13 @@ describe('the server process', () => {
   beforeEach(resetDb);
   afterAll(() => pool.end());
 
+  it('clears out old unconfirmed accounts when it starts', async () => {
+    await pool.query(`INSERT INTO users (email, display_name, created_at) VALUES ('old@example.test', 'Old', '2020-01-01')`);
+    await withServer({}, async () => {
+      await expect.poll(async () => (await pool.query(`SELECT 1 FROM users WHERE email = 'old@example.test'`)).rowCount).toBe(0);
+    });
+  });
+
   // A deploy sends SIGTERM to the old server. It has to finish and exit by
   // itself, also while phones keep connections open or have lost theirs.
   it('exits cleanly and soon on SIGTERM, with live and dead connections', async () => {

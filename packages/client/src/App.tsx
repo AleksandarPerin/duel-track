@@ -15,18 +15,24 @@ import { RegisterPage } from './pages/RegisterPage';
 import { TournamentRegistrationsPage } from './pages/TournamentRegistrationsPage';
 import { PublicTournamentPage } from './pages/PublicTournamentPage';
 import { AuditLogPage } from './pages/AuditLogPage';
+import { AccountPage } from './pages/AccountPage';
+import { PrivacyPage } from './pages/PrivacyPage';
+import { FreshVersion } from './components/FreshVersion';
 
 export function App() {
   const [user, setUser] = useState<LoginResponse | null>(null);
 
   return (
     <AuthContext.Provider value={{ user, setUser }}>
+      <FreshVersion />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />
         <Route path="/confirm-email" element={<ConfirmEmailPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/account" element={<AccountPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/tournaments/new" element={<CreateTournamentPage />} />
         <Route path="/t/:tournamentId/r/:roundNumber" element={<RoundPage />} />

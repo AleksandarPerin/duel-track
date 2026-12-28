@@ -11,6 +11,9 @@ interface PlayerListProps {
   players: TournamentPlayerView[];
   dropAllowed: boolean;
   editable: boolean;
+  organizer: boolean;
+  over: boolean;
+  onDeleteName: (player: TournamentPlayerView) => void;
   // An add or remove is in flight: Remove buttons wait.
   busy: boolean;
   onRemove: (player: TournamentPlayerView) => void;
@@ -29,6 +32,9 @@ export function PlayerList({
   players,
   dropAllowed,
   editable,
+  organizer,
+  over,
+  onDeleteName,
   busy,
   onRemove,
   onDropStart,
@@ -55,7 +61,7 @@ export function PlayerList({
   return (
     <ol className="player-list" aria-label="Players in seed order">
       {players.map((p) => {
-        const row = playerRow(p, { editable, dropAllowed, dropping });
+        const row = playerRow(p, { editable, dropAllowed, dropping, organizer, over });
         return (
           <li key={p.id} className="player-list__item">
             <span className="player-list__seed">{p.sort_seed}</span>
@@ -120,6 +126,17 @@ export function PlayerList({
                 onClick={() => onRemove(p)}
               >
                 Remove
+              </button>
+            )}
+            {row.deleteName && (
+              <button
+                type="button"
+                className="player-list__action"
+                disabled={busy}
+                aria-label={`Delete name of ${p.display_name}`}
+                onClick={() => onDeleteName(p)}
+              >
+                Delete name
               </button>
             )}
           </li>

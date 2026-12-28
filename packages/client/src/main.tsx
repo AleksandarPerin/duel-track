@@ -5,6 +5,7 @@ import './index.css';
 import { App } from './App';
 import { completePendingLogout } from './api/auth';
 import { primeCsrfToken } from './api/client';
+import { clearCachedNames } from './offline/standingsCache';
 import { flushQueue } from './offline/syncQueue';
 
 // Booting offline makes the priming fetch reject; ensureCsrfToken() retries
@@ -14,6 +15,7 @@ void primeCsrfToken().catch(() => {});
 // A sign-out that couldn't reach the server while the page was navigating
 // away (see logoutDuringNavigation) is finished here.
 void completePendingLogout();
+void clearCachedNames(90 * 24 * 60 * 60_000).catch(() => {});
 
 window.addEventListener('online', () => void flushQueue());
 // Catches results queued while the tab was closed and the network came back

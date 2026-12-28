@@ -61,7 +61,7 @@ export async function resendConfirmation(email: string): Promise<void> {
 
 export async function sendPasswordReset(email: string): Promise<void> {
   const { rows: [user] } = await pool.query<{ id: string; email: string }>(
-    'SELECT id, email FROM users WHERE email = $1', [email],
+    'SELECT id, email FROM users WHERE email = $1 AND deleted_at IS NULL', [email],
   );
   if (user) await sendLink(user, 'reset-password');
 }

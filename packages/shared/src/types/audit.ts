@@ -6,6 +6,7 @@ export type AuditAction =
   | 'tournament.started'
   | 'player.added'
   | 'player.removed'
+  | 'player.name_deleted'
   | 'players.imported'
   | 'player.seeds_reordered'
   | 'result.entered'

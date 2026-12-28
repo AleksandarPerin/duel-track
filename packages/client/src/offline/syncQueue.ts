@@ -1,3 +1,4 @@
+import { whileSaving } from '../savingWork';
 import type { ResultInput } from '@dueltrack/shared';
 import {
   CSRF_PRIME_TIMEOUT_MS,
@@ -263,7 +264,7 @@ export async function resumeAuthRequired(userId: string): Promise<void> {
 
 export function flushQueue(): Promise<void> {
   if (!flushInFlight) {
-    flushInFlight = runFlush().finally(() => {
+    flushInFlight = whileSaving(runFlush).finally(() => {
       flushInFlight = null;
     });
   }

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { register } from '../api/auth';
 import { rememberRedirect } from '../afterConfirming';
 import { AuthCard } from '../components/AuthCard';
+import { PrivacyLink } from '../components/PrivacyLink';
 import { ResendConfirmation } from '../components/ResendConfirmation';
 import { redirectQuery } from '../safeRedirect';
 import { EMAIL_MAX, NAME_MAX, PASSWORD_MAX, PASSWORD_MIN, signUpErrorMessage } from './signUpError';
@@ -115,6 +116,7 @@ export function SignUpPage() {
         <p className="auth-card__footnote auth-card__switch">
           Already have an account? <Link to={signInLink}>Sign in</Link>
         </p>
+        <PrivacyLink />
       </div>
     </main>
   );

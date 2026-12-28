@@ -1,3 +1,4 @@
+import { whileSaving } from '../savingWork';
 import { renewSession } from './renewSession';
 
 export class ApiError extends Error {
@@ -105,19 +106,24 @@ export async function ensureCsrfToken(): Promise<string | null> {
   return csrfToken;
 }
 
-export async function apiRequest<T>(
-  path: string,
-  opts: {
-    method?: string;
-    body?: unknown;
-    skipAuthRedirect?: boolean;
-    cache?: RequestCache;
-    // internal: set on the single automatic retry after a stale CSRF token
-    csrfRetried?: boolean;
-    // internal: set on the single automatic retry after renewing the session
-    renewed?: boolean;
-  } = {},
-): Promise<T> {
+interface RequestOptions {
+  method?: string;
+  body?: unknown;
+  skipAuthRedirect?: boolean;
+  cache?: RequestCache;
+  // internal: set on the single automatic retry after a stale CSRF token
+  csrfRetried?: boolean;
+  // internal: set on the single automatic retry after renewing the session
+  renewed?: boolean;
+}
+
+// A change is never cut short by a reload into a new version of the app.
+export function apiRequest<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const read = (opts.method ?? 'GET') === 'GET';
+  return read ? sendRequest<T>(path, opts) : whileSaving(() => sendRequest<T>(path, opts));
+}
+
+async function sendRequest<T>(path: string, opts: RequestOptions): Promise<T> {
   const method = opts.method ?? 'GET';
   const headers: Record<string, string> = {};
   // Fastify's JSON body parser 400s on an empty body sent with this header

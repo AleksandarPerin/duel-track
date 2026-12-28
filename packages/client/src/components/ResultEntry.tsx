@@ -1,3 +1,4 @@
+import { whileSaving } from '../savingWork';
 import { FormEvent, useMemo, useState } from 'react';
 import type { Pairing, Result, ResultInput } from '@dueltrack/shared';
 import { submitResult } from '../api/results';
@@ -36,8 +37,13 @@ function ResultForm({
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'error'; message: string } | null>(null);
 
-  async function handleSubmit(e: FormEvent) {
+  function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    // As a whole: if sending fails, the result still has to reach the queue.
+    void whileSaving(send);
+  }
+
+  async function send() {
     setSubmitting(true);
     setFeedback(null);
     const body = scoreOptions.find((o) => o.key === scoreKey)!.input;

@@ -216,7 +216,11 @@ const tournamentRoutes: FastifyPluginAsync = async (fastify) => {
           action: 'player.added',
           entityType: 'tournament_player',
           entityId: player.id,
-          detail: { display_name: player.display_name, sort_seed: player.sort_seed },
+          // user_id: so the name can be found when that account is deleted.
+          detail: {
+            display_name: player.display_name, sort_seed: player.sort_seed,
+            ...(player.user_id && { user_id: player.user_id }),
+          },
         });
 
         return reply.code(201).send(player);
@@ -244,7 +248,10 @@ const tournamentRoutes: FastifyPluginAsync = async (fastify) => {
           action: 'player.removed',
           entityType: 'tournament_player',
           entityId: playerId,
-          detail: { player_id: playerId, display_name: removed.display_name },
+          detail: {
+            player_id: playerId, display_name: removed.display_name,
+            ...(removed.user_id && { user_id: removed.user_id }),
+          },
         });
 
         return reply.code(204).send();

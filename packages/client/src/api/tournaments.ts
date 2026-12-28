@@ -34,6 +34,11 @@ export function removePlayer(tournamentId: string, playerId: string): Promise<vo
   return apiRequest<void>(`/tournaments/${tournamentId}/players/${playerId}`, { method: 'DELETE' });
 }
 
+// For a player without an account who asks for it; the results stay.
+export function deleteGuestName(tournamentId: string, playerId: string): Promise<void> {
+  return apiRequest<void>(`/tournaments/${tournamentId}/players/${playerId}/guest`, { method: 'DELETE' });
+}
+
 export function openRegistration(tournamentId: string): Promise<Tournament> {
   return apiRequest<Tournament>(`/tournaments/${tournamentId}/registration/open`, { method: 'POST' });
 }

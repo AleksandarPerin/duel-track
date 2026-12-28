@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { LeftBehindNotice } from '../components/AppHeader';
+import { PrivacyLink } from '../components/PrivacyLink';
 import { ResendConfirmation } from '../components/ResendConfirmation';
 import { isEmailUnconfirmed, signInErrorMessage } from '../api/errorMessages';
 import { signIn } from '../api/signIn';
@@ -90,6 +91,7 @@ export function LoginPage() {
         <p className="auth-card__footnote auth-card__switch">
           No account yet? <Link to={`/signup${redirectQuery(searchParams.get('redirect'))}`}>Create an account</Link>
         </p>
+        <PrivacyLink />
       </div>
     </main>
   );

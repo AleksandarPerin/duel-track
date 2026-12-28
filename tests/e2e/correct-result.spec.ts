@@ -63,6 +63,7 @@ test('while the round is open, a mistyped result can be corrected straight after
   await signIn(page, account);
   await page.goto(`/t/${t.id}/r/1`);
   const row = pairingRow(page, match.table);
+  await expect(row.getByRole('button', { name: 'Submit result' })).toBeVisible(); // its first load is done
   let reads = 0;
   page.on('request', (r) => { if (r.url().endsWith('/rounds/1/pairings')) reads++; });
   await row.getByRole('button', { name: 'Submit result' }).click();

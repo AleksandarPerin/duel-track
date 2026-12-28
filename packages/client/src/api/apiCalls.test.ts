@@ -5,6 +5,8 @@ import { correctResult, submitResult } from './results';
 import { getMyAssignments } from './profile';
 import { getAuditLog } from './audit';
 import { register, logout } from './auth';
+import { deleteAccount, getAccount } from './account';
+import { deleteGuestName } from './tournaments';
 
 // The requests these send must match the server's routes
 // (pairing.routes.ts, standings.routes.ts, result.routes.ts,
@@ -33,6 +35,21 @@ function call(path: string) {
 }
 
 const T = '0b6c3d7e-1111-4222-8333-944455556666';
+
+describe('deleting personal data', () => {
+  it('reads the account, and deletes it with the password', async () => {
+    await getAccount();
+    expect(call('/api/account').method).toBe('GET');
+    fetchMock.mockClear();
+    await deleteAccount('secret-1');
+    expect(call('/api/account')).toMatchObject({ method: 'DELETE', body: { password: 'secret-1' } });
+  });
+
+  it('deletes the name of a player without an account', async () => {
+    await deleteGuestName(T, 'p1');
+    expect(call(`/api/tournaments/${T}/players/p1/guest`).method).toBe('DELETE');
+  });
+});
 
 describe('round API calls', () => {
   it('reads a round’s pairings and standings with GET', async () => {
