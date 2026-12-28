@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom';
+import { UNOFFICIAL_NOTICE } from '../components/PrivacyLink';
+import { ThemeButton } from '../components/ThemeButton';
 import '../styles/layout.css';
 
 const CONTACT = 'dueltrack1337@gmail.com';
@@ -11,8 +13,9 @@ const contact = <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
 export function PrivacyPage() {
   return (
     <main className="page">
+      <ThemeButton corner />
       <p>
-        <Link to="/">← DuelTrack</Link>
+        <Link className="tap-link" to="/">← DuelTrack</Link>
       </p>
       <h1>Privacy</h1>
       <p>Last changed: 28 December 2026</p>
@@ -20,6 +23,7 @@ export function PrivacyPage() {
         DuelTrack runs Magic tournaments. It is a small private project by Aleksandar Perin, who is responsible for your
         data. Questions, or want something deleted? Write to {contact}.
       </p>
+      <p>{UNOFFICIAL_NOTICE}</p>
 
       <h2>What is stored, and why</h2>
       <ul>
@@ -66,6 +70,7 @@ export function PrivacyPage() {
         DuelTrack also keeps a copy of a tournament on the phones of the people running it, so that it works when the
         Wi-Fi drops. The app removes that copy after 3 months.
       </p>
+      <p>If you switch between dark and light mode, your choice is kept on your device and is not sent to anyone.</p>
 
       <h2>How long it is kept</h2>
       <ul>

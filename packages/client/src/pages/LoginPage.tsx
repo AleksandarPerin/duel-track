@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { LeftBehindNotice } from '../components/AppHeader';
 import { PrivacyLink } from '../components/PrivacyLink';
+import { ThemeButton } from '../components/ThemeButton';
 import { ResendConfirmation } from '../components/ResendConfirmation';
 import { isEmailUnconfirmed, signInErrorMessage } from '../api/errorMessages';
 import { signIn } from '../api/signIn';
@@ -49,8 +50,9 @@ export function LoginPage() {
 
   return (
     <main className="page page--centered">
+      <ThemeButton corner />
       <div className="auth-card">
-        <h1>DuelTrack</h1>
+        <h1 className="auth-card__brand">DuelTrack</h1>
         <p className="auth-card__subtitle">Judge &amp; organizer sign in</p>
         {leftBehind && (
           <p role="status">
@@ -86,7 +88,7 @@ export function LoginPage() {
         </form>
         {unconfirmed && <ResendConfirmation email={unconfirmed} />}
         <p className="auth-card__footnote auth-card__switch">
-          <Link to={`/forgot-password${redirectQuery(searchParams.get('redirect'))}`}>Forgot your password?</Link>
+          <Link className="tap-link" to={`/forgot-password${redirectQuery(searchParams.get('redirect'))}`}>Forgot your password?</Link>
         </p>
         <p className="auth-card__footnote auth-card__switch">
           No account yet? <Link to={`/signup${redirectQuery(searchParams.get('redirect'))}`}>Create an account</Link>

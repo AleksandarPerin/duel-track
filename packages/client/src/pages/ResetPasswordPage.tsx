@@ -66,7 +66,7 @@ export function ResetPasswordPage() {
       </form>
       {linkInvalid && (
         <p className="auth-card__footnote auth-card__switch">
-          <Link to="/forgot-password">Get a new link</Link>
+          <Link className="tap-link" to="/forgot-password">Get a new link</Link>
         </p>
       )}
     </AuthCard>

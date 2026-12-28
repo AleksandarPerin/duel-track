@@ -129,7 +129,7 @@ export function CreateTournamentPage() {
       <AppHeader />
       <main className="page">
         <p>
-          <Link to="/dashboard">← Your tournaments</Link>
+          <Link className="tap-link" to="/dashboard">← Your tournaments</Link>
         </p>
         <h1>Create a tournament</h1>
         {!sessionChecked ? (

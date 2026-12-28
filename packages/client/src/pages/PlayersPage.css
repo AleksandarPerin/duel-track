@@ -37,12 +37,14 @@
 
 .player-list__seed {
   min-width: 2ch;
-  color: var(--color-text-muted);
+  color: var(--color-accent);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .player-list__name {
   flex: 1;
+  font-weight: 700;
   min-width: 0;
   overflow-wrap: anywhere;
 }

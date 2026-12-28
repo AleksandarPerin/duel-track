@@ -10,6 +10,23 @@ function formatClock(totalSeconds: number): string {
   return `${sign}${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
 }
 
+// Each digit has a box of its own, so that the clock doesn't shift every
+// second. Screen readers get the time in one piece, not digit by digit.
+function Clock({ time }: { time: string }) {
+  return (
+    <span className="round-timer__clock">
+      <span className="visually-hidden">{time}</span>
+      <span aria-hidden="true">
+        {[...time].map((char, i) => (
+          <span key={i} className={/\d/.test(char) ? 'round-timer__digit' : undefined}>
+            {char}
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
 export function RoundTimer({
   status,
   startedAt,
@@ -37,8 +54,10 @@ export function RoundTimer({
   return (
     // aria-live="off" is deliberate: a live region that fires every second would spam screen readers
     <div className={className} role="timer" aria-live="off">
-      <span className="round-timer__clock">{formatClock(remainingSeconds)}</span>
-      <span className="round-timer__label">{expired ? 'Time expired — overtime' : 'Time remaining'}</span>
+      <div className="round-timer__moon">
+        <Clock time={formatClock(remainingSeconds)} />
+        <span className="round-timer__label">{expired ? 'Time expired — overtime' : 'Time remaining'}</span>
+      </div>
     </div>
   );
 }

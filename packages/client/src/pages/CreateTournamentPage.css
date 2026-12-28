@@ -1,5 +1,5 @@
-/* Create-tournament form. Kept out of index.css, which is over the
-   500-line limit; base input/select/label styles come from there. */
+/* Create-tournament form. The fields themselves are styled in
+   styles/controls.css. */
 
 .form-group {
   display: flex;

@@ -4,6 +4,7 @@ import { logout, logoutDuringNavigation } from '../api/auth';
 import { ApiError, isRedirectingToLogin } from '../api/client';
 import { getSessionUserId, getSessionUserName, setSessionUserId } from '../api/sessionUser';
 import { useAuth } from '../hooks/useAuth';
+import { ThemeButton } from './ThemeButton';
 import { countUnsentForUser, flushQueue } from '../offline/syncQueue';
 
 // How long sign-out waits for queued results to send before signing out
@@ -109,6 +110,7 @@ export function AppHeader() {
             {error}
           </span>
         )}
+        <ThemeButton />
         <button
           type="button"
           className="button button--ghost"

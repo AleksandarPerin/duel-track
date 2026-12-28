@@ -47,7 +47,7 @@ export function RoundStandings({
         <p>Not published yet: only the organizer and judges can see these.</p>
       )}
       <div className="table-scroll">
-        <table>
+        <table className="standings-table">
           <thead>
             <tr>
               <th>Rank</th>

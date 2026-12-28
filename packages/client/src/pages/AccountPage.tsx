@@ -66,7 +66,7 @@ export function AccountPage() {
           event, or until you ask the organizer to delete it.
         </p>
         <p className="auth-card__footnote auth-card__switch">
-          <Link to="/signup">Create a new account</Link>
+          <Link className="tap-link" to="/signup">Create a new account</Link>
         </p>
       </AuthCard>
     );
@@ -77,7 +77,7 @@ export function AccountPage() {
       <AppHeader />
       <main className="page">
         <p>
-          <Link to="/dashboard">← Your tournaments</Link>
+          <Link className="tap-link" to="/dashboard">← Your tournaments</Link>
         </p>
         <h1>Your account</h1>
         {loadError && <p role="alert">{loadError}</p>}

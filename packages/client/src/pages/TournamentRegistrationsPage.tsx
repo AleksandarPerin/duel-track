@@ -170,7 +170,7 @@ export function TournamentRegistrationsPage() {
         <h1>Signups{tournamentName ? ` — ${tournamentName}` : ''}</h1>
         {tournamentId && (
           <p>
-            <Link to={`/t/${tournamentId}`}>View public tournament page →</Link>
+            <Link className="tap-link" to={`/t/${tournamentId}`}>View public tournament page →</Link>
           </p>
         )}
         {error && <p role="alert">{error}</p>}

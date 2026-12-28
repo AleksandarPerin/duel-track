@@ -4,6 +4,7 @@ import type { PublicTournamentInfo } from '@dueltrack/shared';
 import { getPublicTournamentInfo, submitRegistration } from '../api/publicRegistration';
 import { ApiError } from '../api/client';
 import { PrivacyLink } from '../components/PrivacyLink';
+import { ThemeButton } from '../components/ThemeButton';
 import { commonErrorMessage } from '../api/errorMessages';
 import { getSessionUserId, getSessionUserName } from '../api/sessionUser';
 
@@ -85,8 +86,9 @@ export function RegisterPage() {
   if (loadError) {
     return (
       <main className="page page--centered">
+        <ThemeButton corner />
         <div className="auth-card">
-          <h1>DuelTrack</h1>
+          <h1 className="auth-card__brand">DuelTrack</h1>
           <p role="alert">{loadError}</p>
         </div>
       </main>
@@ -96,8 +98,9 @@ export function RegisterPage() {
   if (!info) {
     return (
       <main className="page page--centered">
+        <ThemeButton corner />
         <div className="auth-card">
-          <h1>DuelTrack</h1>
+          <h1 className="auth-card__brand">DuelTrack</h1>
           <p>Loading tournament…</p>
         </div>
       </main>
@@ -106,6 +109,7 @@ export function RegisterPage() {
 
   return (
     <main className="page page--centered">
+      <ThemeButton corner />
       <div className="auth-card">
         <h1>{info.name}</h1>
         <p className="auth-card__subtitle">

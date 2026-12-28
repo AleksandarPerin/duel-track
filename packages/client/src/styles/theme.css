@@ -1,0 +1,153 @@
+/* Every colour of the app, and the base elements. Which look is shown is in
+   <html data-theme> (src/theme.ts): the phone's setting, or what someone
+   chose. Each colour is written once per look. */
+
+:root {
+  color-scheme: light;
+
+  /* The night: the header, the sky and the moon, the same in both themes. */
+  --night-deep: #11133a;
+  --night-sky: #2b3178;
+  --night-line: #454d92;
+  --night-text: #fff6e0;
+  --night-danger: #ffc9c9;
+  --night-focus: #8fe3ff;
+  --moon: #f7d3ae;
+  --moon-light: #fff6dc;
+  --moon-shade: #f0b98d;
+  --moon-ink: #1a1d50;
+  --moon-low: #f2a04e;
+  --moon-low-light: #ffd48a;
+  --moon-low-shade: #ec8b3c;
+  --moon-expired: #2b0d24;
+  --moon-expired-light: #45163a;
+  --moon-expired-text: #ffe2d6;
+  --moon-expired-ring: #ff8a72;
+
+  /* Gold: buttons are the same in both themes. */
+  --gold: #e3c27a;
+  --gold-hover: #f0d596;
+  --gold-ink: #171a48;
+
+  --color-bg: #f3f3fb;
+  --color-surface: #ffffff;
+  --color-field: #ffffff;
+  --color-hover: #e6e8f7;
+  --color-text: #1a1d50;
+  --color-text-muted: #50568a;
+  --color-heading: #171a48;
+  --color-accent: #7a5610; /* links, table numbers, section headings */
+  --color-accent-line: #a87d24;
+  --color-border: #cccfe8;
+  --color-border-strong: #747aae; /* outlines of fields and buttons */
+  --color-focus: #3a42b0;
+  --color-danger-bg: #fdeaec;
+  --color-danger-text: #8a1c35;
+  --color-danger-line: #c4506a;
+  --color-warning-bg: #fff2d6;
+  --color-warning-text: #7a4f00;
+  --color-status-bg: #e6e9fb;
+  --color-status-text: #2b3178;
+  --color-status-line: #5a64b8;
+  --color-judge: #17566f;
+
+  --font-body: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Neither font has Cyrillic letters: those come from the fallbacks. */
+  --font-display: 'Cinzel Variable', Georgia, 'Times New Roman', serif;
+
+  --radius: 6px;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2rem;
+}
+
+/* On screens only: paper is white, so a page is always printed in light. */
+@media screen {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+
+    --color-bg: #171a48;
+    --color-surface: #1e2357;
+    --color-field: #21265e;
+    --color-hover: #2b3178;
+    --color-text: #eceefb;
+    --color-text-muted: #bfc6ea;
+    --color-heading: #fff6e0;
+    --color-accent: #e3c27a;
+    --color-accent-line: #e3c27a;
+    --color-border: #454d92;
+    --color-border-strong: #7f88c9;
+    --color-focus: var(--night-focus);
+    --color-danger-bg: #4b1736;
+    --color-danger-text: #ffd9dc;
+    --color-danger-line: #d9738a;
+    --color-warning-bg: #45391f;
+    --color-warning-text: #ffe2a3;
+    --color-status-bg: #2a3074;
+    --color-status-text: #e3e7ff;
+    --color-status-line: #8fc9e8;
+    --color-judge: #a9dcf0;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Tabbing stops clear of the sticky header and leaves room for the ring. */
+html {
+  scroll-padding: 5rem 0 1rem;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-variant-numeric: lining-nums;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-heading);
+}
+
+h1 {
+  font-size: 1.5rem;
+  font-size: min(1.5rem, 11vw); /* keeps "Tournaments" whole when text is enlarged */
+}
+
+h2 {
+  font-size: 1.15rem;
+  color: var(--color-accent);
+}
+
+p {
+  margin: 0 0 var(--space-3);
+}
+
+a {
+  color: var(--color-accent);
+}
+
+a:hover {
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+a:focus-visible {
+  border-radius: 2px;
+}

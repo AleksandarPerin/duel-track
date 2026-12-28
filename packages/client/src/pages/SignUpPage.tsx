@@ -4,6 +4,7 @@ import { register } from '../api/auth';
 import { rememberRedirect } from '../afterConfirming';
 import { AuthCard } from '../components/AuthCard';
 import { PrivacyLink } from '../components/PrivacyLink';
+import { ThemeButton } from '../components/ThemeButton';
 import { ResendConfirmation } from '../components/ResendConfirmation';
 import { redirectQuery } from '../safeRedirect';
 import { EMAIL_MAX, NAME_MAX, PASSWORD_MAX, PASSWORD_MIN, signUpErrorMessage } from './signUpError';
@@ -66,6 +67,7 @@ export function SignUpPage() {
 
   return (
     <main className="page page--centered">
+      <ThemeButton corner />
       <div className="auth-card">
         <h1>Create your account</h1>
         <p className="auth-card__subtitle">Run tournaments, judge them, or sign up to play.</p>
