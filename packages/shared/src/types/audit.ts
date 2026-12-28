@@ -9,6 +9,7 @@ export type AuditAction =
   | 'players.imported'
   | 'player.seeds_reordered'
   | 'result.entered'
+  | 'result.corrected'
   | 'round.completed'
   | 'round.force_advanced'
   | 'standings.published'

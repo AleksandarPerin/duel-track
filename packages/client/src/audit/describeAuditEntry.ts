@@ -30,43 +30,46 @@ const SETTING_LABELS: Record<string, string> = {
   top_cut: 'top cut',
 };
 
-function describeResult(entry: AuditLogView): string {
-  const { detail, context } = entry;
-  const p1 = context.player1_name ?? 'Player 1';
-  const p2 = context.player2_name ?? 'Player 2';
-  const p1Wins = num(detail.player1_game_wins) ?? 0;
-  const p2Wins = num(detail.player2_game_wins) ?? 0;
-  const drawn = num(detail.games_drawn) ?? 0;
+function describeOutcome(result: Record<string, unknown>, p1: string, p2: string): string {
+  const p1Wins = num(result.player1_game_wins) ?? 0;
+  const p2Wins = num(result.player2_game_wins) ?? 0;
+  const drawn = num(result.games_drawn) ?? 0;
   // Winner's games first; a drawn game is a third number (2–1–1), as written
   // on a match slip — without it a 1–1–1 draw would read as 1–1.
   const score = (a: number, b: number) => (drawn > 0 ? `${a}–${b}–${drawn}` : `${a}–${b}`);
 
-  let outcome: string;
-  switch (detail.outcome) {
+  switch (result.outcome) {
     case 'player1_win':
-      outcome = `${p1} won ${score(p1Wins, p2Wins)}`;
-      break;
+      return `${p1} won ${score(p1Wins, p2Wins)}`;
     case 'player2_win':
-      outcome = `${p2} won ${score(p2Wins, p1Wins)}`;
-      break;
+      return `${p2} won ${score(p2Wins, p1Wins)}`;
     case 'draw':
-      outcome = `draw ${score(p1Wins, p2Wins)}`;
-      break;
+      return `draw ${score(p1Wins, p2Wins)}`;
     case 'intentional_draw':
-      outcome = 'intentional draw';
-      break;
+      return 'intentional draw';
     case 'double_loss':
-      outcome = 'double loss';
-      break;
+      return 'double loss';
     default:
-      outcome = str(detail.outcome) ?? 'unknown outcome';
+      return str(result.outcome) ?? 'unknown outcome';
   }
+}
 
+function describeResult({ action, detail, context }: AuditLogView): string {
+  const p1 = context.player1_name ?? 'Player 1';
+  const p2 = context.player2_name ?? 'Player 2';
   const where =
     context.round_number != null && context.table_number != null
       ? ` for Round ${context.round_number}, Table ${context.table_number}`
       : '';
-  return `Entered result${where}: ${p1} vs ${p2} — ${outcome}`;
+  const match = `${where}: ${p1} vs ${p2}`;
+  if (action !== 'result.corrected') return `Entered result${match} — ${describeOutcome(detail, p1, p2)}`;
+
+  const outcomeOf = (v: unknown) =>
+    describeOutcome(v && typeof v === 'object' ? (v as Record<string, unknown>) : {}, p1, p2);
+  const reason = str(detail.reason);
+  return `Corrected result${match} — was ${outcomeOf(detail.previous)}, now ${outcomeOf(detail.corrected)}${
+    reason ? ` — reason: "${reason}"` : ''
+  }`;
 }
 
 // detail.forced_results is a count; forced_breakdown (written since it was
@@ -135,6 +138,7 @@ export function describeAuditEntry(entry: AuditLogView): string {
     case 'standings.published':
       return `Published Round ${num(detail.round_number) ?? '?'} standings`;
     case 'result.entered':
+    case 'result.corrected':
       return describeResult(entry);
     case 'player.added':
       return `Added player ${str(detail.display_name) ?? player ?? '(unknown)'}`;

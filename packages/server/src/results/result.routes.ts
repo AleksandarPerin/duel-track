@@ -4,6 +4,8 @@ import { authenticate } from '../middleware/authenticate';
 import { AppError } from '../errors/AppError';
 import { writeAuditLog } from '../audit/audit.service';
 import { enterResult } from './result.service';
+import { correctResult } from './result.correction.service';
+import type { ResultInput } from '@dueltrack/shared';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -25,16 +27,23 @@ function handleError(err: unknown, reply: FastifyReply) {
     RESULT_ALREADY_ENTERED: 409,
     FORBIDDEN: 403,
     INVALID_ELIMINATION_RESULT: 422,
+    RESULT_NOT_FOUND: 404,
+    RESULT_CHANGED: 409,
+    RESULT_LOCKED: 409,
+    WINNER_DROPPED: 409,
+    REASON_REQUIRED: 400,
   };
   return reply.code(map[err.code] ?? 500).send({ error: err.code, message: err.message });
 }
 
-const ResultInputSchema = z.object({
+const resultFields = {
   player1_game_wins: z.number().int().min(0).max(2),
   player2_game_wins: z.number().int().min(0).max(2),
   games_drawn: z.number().int().min(0).max(1).default(0),
   outcome: z.enum(['player1_win', 'player2_win', 'draw', 'intentional_draw', 'double_loss']),
-}).superRefine((d, ctx) => {
+};
+
+function checkScore(d: ResultInput, ctx: z.RefinementCtx): void {
   const { outcome: o, player1_game_wins: p1, player2_game_wins: p2, games_drawn: gd } = d;
   const valid =
     (o === 'intentional_draw' || o === 'double_loss')
@@ -49,7 +58,20 @@ const ResultInputSchema = z.object({
   if (!valid) {
     ctx.addIssue({ code: 'custom', message: 'Game counts are inconsistent with outcome' });
   }
-});
+}
+
+const ResultInputSchema = z.object(resultFields).superRefine(checkScore);
+
+// NUL and unpaired surrogates: legal in JSON, refused by Postgres jsonb (the
+// audit entry), which would turn a bad request into a 500.
+const UNSTORABLE = /[\0\p{Surrogate}]/u;
+
+// Strict: a misspelled `reason` or `expected` must not be silently ignored.
+const ResultCorrectionSchema = z.strictObject({
+  ...resultFields,
+  reason: z.string().trim().max(500).refine((s) => !UNSTORABLE.test(s)).optional(),
+  expected: z.strictObject(resultFields).optional(),
+}).superRefine(checkScore);
 
 async function safeAudit(
   log: import('fastify').FastifyBaseLogger,
@@ -98,6 +120,30 @@ const resultRoutes: FastifyPluginAsync = async (fastify) => {
           });
 
           return reply.code(201).send(result);
+        } catch (err) {
+          return handleError(err, reply);
+        }
+      },
+    },
+  );
+
+  // Correct a result that was already entered (PRD RES-02, RES-08).
+  fastify.patch<{ Params: { id: string; pairingId: string } }>(
+    '/:id/pairings/:pairingId/result',
+    {
+      config: { rateLimit: RESULT_RATE_LIMIT },
+      preHandler: [authenticate, fastify.csrfProtection],
+      handler: async (request, reply) => {
+        const id = parseUUID(request.params.id);
+        const pairingId = parseUUID(request.params.pairingId);
+        if (!id || !pairingId) return reply.code(400).send({ error: 'INVALID_PARAMS' });
+
+        const parsed = ResultCorrectionSchema.safeParse(request.body);
+        if (!parsed.success) {
+          return reply.code(400).send({ error: 'INVALID_BODY', details: z.flattenError(parsed.error) });
+        }
+        try {
+          return reply.send(await correctResult(id, pairingId, parsed.data, request.user!.id));
         } catch (err) {
           return handleError(err, reply);
         }

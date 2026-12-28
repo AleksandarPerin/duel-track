@@ -53,6 +53,7 @@ export default defineConfig({
         // Tests arrange tournaments and players through the API from one IP;
         // the production default (60/min) made the suite fail once it grew.
         TOURNAMENT_RATE_LIMIT_MAX: '1000',
+        PAIRING_RATE_LIMIT_MAX: '1000',
       },
     },
     {

@@ -1,8 +1,10 @@
 import { FormEvent, useMemo, useState } from 'react';
-import type { Pairing, ResultInput } from '@dueltrack/shared';
+import type { Pairing, Result } from '@dueltrack/shared';
 import { submitResult } from '../api/results';
 import { ApiError, redirectToLogin } from '../api/client';
 import { RESULT_ALREADY_RECORDED_MESSAGE, resultErrorMessage } from '../api/resultErrors';
+import { CorrectResult } from './CorrectResult';
+import { buildScoreOptions } from './scoreOptions';
 import {
   discardQueuedForPairing,
   enqueueResult,
@@ -11,27 +13,6 @@ import {
   parkPendingForSignIn,
   QueuedStatusEntry,
 } from '../offline/syncQueue';
-
-// Every legal final score for a Bo3 match, exactly matching the DB's
-// valid_game_total CHECK constraint (results.ts migration) — one option per
-// row, so a judge picks the literal score they saw at the table instead of
-// an abstract outcome plus a separate "loser's games" count (the two-step
-// version read as confusing: a bare "0 games" / "1 game" dropdown never
-// stated the winner's own score, or which player it was counting). Labels
-// use the actual player names rather than "Player 1"/"Player 2" — a judge
-// glancing at a generic label after tapping through a form has no easy way
-// to tell which physical player "1" refers to.
-function buildScoreOptions(player1Name: string, player2Name: string): { key: string; label: string; input: ResultInput }[] {
-  return [
-    { key: 'p1-2-0', label: `${player1Name} wins 2–0`, input: { outcome: 'player1_win', player1_game_wins: 2, player2_game_wins: 0, games_drawn: 0 } },
-    { key: 'p1-2-1', label: `${player1Name} wins 2–1`, input: { outcome: 'player1_win', player1_game_wins: 2, player2_game_wins: 1, games_drawn: 0 } },
-    { key: 'p2-2-0', label: `${player2Name} wins 2–0`, input: { outcome: 'player2_win', player1_game_wins: 0, player2_game_wins: 2, games_drawn: 0 } },
-    { key: 'p2-2-1', label: `${player2Name} wins 2–1`, input: { outcome: 'player2_win', player1_game_wins: 1, player2_game_wins: 2, games_drawn: 0 } },
-    { key: 'draw', label: 'Draw (1–1)', input: { outcome: 'draw', player1_game_wins: 1, player2_game_wins: 1, games_drawn: 1 } },
-    { key: 'intentional_draw', label: 'Intentional draw', input: { outcome: 'intentional_draw', player1_game_wins: 0, player2_game_wins: 0, games_drawn: 0 } },
-    { key: 'double_loss', label: 'Double loss', input: { outcome: 'double_loss', player1_game_wins: 0, player2_game_wins: 0, games_drawn: 0 } },
-  ];
-}
 
 function ResultForm({
   tournamentId,
@@ -44,7 +25,8 @@ function ResultForm({
   pairing: Pairing;
   player1Name: string;
   player2Name: string;
-  onSubmitted: () => void;
+  // The stored result, or none when one turned out to be recorded already.
+  onSubmitted: (result?: Result) => void;
 }) {
   const scoreOptions = useMemo(() => buildScoreOptions(player1Name, player2Name), [player1Name, player2Name]);
   const [scoreKey, setScoreKey] = useState(scoreOptions[0].key);
@@ -70,16 +52,15 @@ function ResultForm({
     // Clears a stale 'failed'/'conflict' queue entry (see
     // discardQueuedForPairing) when a pairing turns out to already be
     // recorded server-side, so a leftover queue record doesn't linger.
-    async function markRecorded() {
+    async function markRecorded(result?: Result) {
       setFeedback({ kind: 'ok', message: 'Result recorded.' });
       await discardQueuedForPairing(tournamentId, pairing.id);
       notifyQueueUpdated();
-      onSubmitted();
+      onSubmitted(result);
     }
 
     try {
-      await submitResult(tournamentId, pairing.id, body);
-      await markRecorded();
+      await markRecorded(await submitResult(tournamentId, pairing.id, body));
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         // Session expired mid-entry: park the result rather than lose it to
@@ -145,6 +126,7 @@ export function renderResultCell({
   entered,
   queuedStatus,
   onSubmitted,
+  correction,
 }: {
   tournamentId: string;
   pairing: Pairing;
@@ -152,8 +134,23 @@ export function renderResultCell({
   player2Name: string;
   entered: boolean;
   queuedStatus: QueuedStatusEntry | undefined;
-  onSubmitted: () => void;
+  // The stored result, or none when one turned out to be recorded already.
+  onSubmitted: (result?: Result) => void;
+  correction: { allowed: boolean; phase: string; closed: boolean; isOnline: boolean; onCorrected: (corrected?: Result) => Promise<boolean> };
 }) {
+  // The score is known once the page has re-read the round.
+  if (entered && pairing.result) {
+    return (
+      <CorrectResult
+        tournamentId={tournamentId}
+        pairing={pairing}
+        result={pairing.result}
+        player1Name={player1Name}
+        player2Name={player2Name}
+        {...correction}
+      />
+    );
+  }
   if (entered) return 'Recorded';
 
   const form = (

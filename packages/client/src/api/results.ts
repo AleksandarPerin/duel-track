@@ -1,4 +1,4 @@
-import type { ResultInput, Result } from '@dueltrack/shared';
+import type { ResultCorrection, ResultCorrectionInput, ResultInput, Result } from '@dueltrack/shared';
 import { apiRequest } from './client';
 
 export function submitResult(
@@ -12,5 +12,18 @@ export function submitResult(
     method: 'POST',
     body,
     skipAuthRedirect: true,
+  });
+}
+
+// Online only, unlike submitResult: a correction replaces what the caller
+// sees now, so sending it later from the offline queue could undo a newer one.
+export function correctResult(
+  tournamentId: string,
+  pairingId: string,
+  body: ResultCorrectionInput,
+): Promise<ResultCorrection> {
+  return apiRequest<ResultCorrection>(`/tournaments/${tournamentId}/pairings/${pairingId}/result`, {
+    method: 'PATCH',
+    body,
   });
 }
