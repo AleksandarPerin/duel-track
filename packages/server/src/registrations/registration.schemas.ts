@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
-// Body for POST /api/public/register/:token. An authenticated caller needs no
-// body fields at all (their identity comes from the session); an anonymous
-// caller must supply guest_name. The route handler decides which applies
+// Body for POST /api/public/register/:token. An authenticated caller
+// registering themselves sends no guest_name (their identity comes from the
+// session); with one, that person is registered as a guest. An anonymous
+// caller must supply it. The route handler decides which applies
 // based on whether optionalAuthenticate populated request.user, so both
 // shapes have to validate — the route rejects a guest submission missing
 // guest_name itself rather than via a discriminated union, since the schema

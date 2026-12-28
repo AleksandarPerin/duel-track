@@ -1,10 +1,10 @@
 import { FormEvent, useMemo, useState } from 'react';
-import type { Pairing, Result } from '@dueltrack/shared';
+import type { Pairing, Result, ResultInput } from '@dueltrack/shared';
 import { submitResult } from '../api/results';
 import { ApiError, redirectToLogin } from '../api/client';
 import { RESULT_ALREADY_RECORDED_MESSAGE, resultErrorMessage } from '../api/resultErrors';
 import { CorrectResult } from './CorrectResult';
-import { buildScoreOptions } from './scoreOptions';
+import { buildScoreOptions, conflictMessage } from './scoreOptions';
 import {
   discardQueuedForPairing,
   enqueueResult,
@@ -25,8 +25,9 @@ function ResultForm({
   pairing: Pairing;
   player1Name: string;
   player2Name: string;
-  // The stored result, or none when one turned out to be recorded already.
-  onSubmitted: (result?: Result) => void;
+  // The stored result, or none when one turned out to be recorded already;
+  // `entered` is what was picked here.
+  onSubmitted: (result: Result | undefined, entered: ResultInput) => void;
 }) {
   const scoreOptions = useMemo(() => buildScoreOptions(player1Name, player2Name), [player1Name, player2Name]);
   const [scoreKey, setScoreKey] = useState(scoreOptions[0].key);
@@ -53,10 +54,10 @@ function ResultForm({
     // discardQueuedForPairing) when a pairing turns out to already be
     // recorded server-side, so a leftover queue record doesn't linger.
     async function markRecorded(result?: Result) {
-      setFeedback({ kind: 'ok', message: 'Result recorded.' });
+      if (result) setFeedback({ kind: 'ok', message: 'Result recorded.' });
       await discardQueuedForPairing(tournamentId, pairing.id);
       notifyQueueUpdated();
-      onSubmitted(result);
+      onSubmitted(result, body);
     }
 
     try {
@@ -74,9 +75,9 @@ function ResultForm({
       }
       if (err instanceof ApiError) {
         if (err.code === 'RESULT_ALREADY_ENTERED') {
-          // Already recorded — most likely by this same judge in an earlier
-          // session (see the has_result seeding in RoundPage); treat it as success
-          // rather than surfacing a confusing raw error.
+          // Already recorded, by this same judge in an earlier session or by
+          // someone else. The round page loads the recorded score and warns
+          // if it isn't the one entered here.
           await markRecorded();
         } else {
           setFeedback({ kind: 'error', message: resultErrorMessage(err.code, err.status) });
@@ -124,8 +125,10 @@ export function renderResultCell({
   player1Name,
   player2Name,
   entered,
+  attempted,
   queuedStatus,
   onSubmitted,
+  onConflictSettled,
   correction,
 }: {
   tournamentId: string;
@@ -133,25 +136,49 @@ export function renderResultCell({
   player1Name: string;
   player2Name: string;
   entered: boolean;
+  // Entered on this page for a match that already had a result.
+  attempted: ResultInput | undefined;
   queuedStatus: QueuedStatusEntry | undefined;
-  // The stored result, or none when one turned out to be recorded already.
-  onSubmitted: (result?: Result) => void;
+  // The stored result, or none when one turned out to be recorded already;
+  // `entered` is what was picked here.
+  onSubmitted: (result: Result | undefined, entered: ResultInput) => void;
+  onConflictSettled: () => void;
   correction: { allowed: boolean; phase: string; closed: boolean; isOnline: boolean; onCorrected: (corrected?: Result) => Promise<boolean> };
 }) {
   // The score is known once the page has re-read the round.
   if (entered && pairing.result) {
+    const options = buildScoreOptions(player1Name, player2Name);
+    const conflict = conflictMessage(options, pairing.result, attempted, correction.allowed);
     return (
-      <CorrectResult
-        tournamentId={tournamentId}
-        pairing={pairing}
-        result={pairing.result}
-        player1Name={player1Name}
-        player2Name={player2Name}
-        {...correction}
-      />
+      <>
+        {conflict && (
+          <div role="alert">
+            <p>{conflict}</p>
+            <button type="button" className="button" onClick={(e) => {
+                // This button goes away; keep keyboard focus in the row.
+                const cell = e.currentTarget.closest('td');
+                onConflictSettled();
+                const next = cell?.querySelector<HTMLElement>('.correct-result button:enabled') ?? cell;
+                if (next === cell) cell?.setAttribute('tabindex', '-1');
+                next?.focus();
+              }}
+            >
+              Got it
+            </button>
+          </div>
+        )}
+        <CorrectResult
+          tournamentId={tournamentId}
+          pairing={pairing}
+          result={pairing.result}
+          player1Name={player1Name}
+          player2Name={player2Name}
+          {...correction}
+        />
+      </>
     );
   }
-  if (entered) return 'Recorded';
+  if (entered) return attempted ? 'Already recorded, checking the score…' : 'Recorded';
 
   const form = (
     <ResultForm

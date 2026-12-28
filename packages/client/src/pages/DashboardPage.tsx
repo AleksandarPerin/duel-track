@@ -94,9 +94,16 @@ function AssignmentRow({ assignment }: { assignment: TournamentAssignmentView })
       <div className="assignment-card__meta">
         <span>{TOURNAMENT_STATUS_LABELS[tournament_status]}</span>
         {current_round_number != null && current_round_status != null ? (
-          <Link className="button" to={`/t/${tournament_id}/r/${current_round_number}`}>
-            Round {current_round_number} ({ROUND_STATUS_LABELS[current_round_status]}) →
-          </Link>
+          <div className="assignment-card__actions">
+            <Link className="button" to={`/t/${tournament_id}/r/${current_round_number}`}>
+              Round {current_round_number} ({ROUND_STATUS_LABELS[current_round_status]}) →
+            </Link>
+            {is_organizer && (
+              <Link className="button" to={`/t/${tournament_id}/players`}>
+                Players
+              </Link>
+            )}
+          </div>
         ) : is_organizer && (tournament_status === 'draft' || tournament_status === 'registration') ? (
           <div className="assignment-card__actions">
             {confirming ? (

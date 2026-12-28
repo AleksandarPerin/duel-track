@@ -52,10 +52,9 @@ export function AppHeader() {
       setPhase('sending');
       try {
         await Promise.race([flushQueue(), new Promise((resolve) => setTimeout(resolve, SIGN_OUT_SEND_CAP_MS))]);
-        // The flush hit a 401 and the page is already on its way to /login.
-        // That 401 only means the 15-minute access token expired — the
-        // 7-day refresh cookie is still live on this shared phone, and only
-        // /auth/logout revokes it. keepalive, so the request survives the
+        // The flush hit a 401 it couldn't renew and the page is already on
+        // its way to /login. The 7-day refresh cookie may still be live on
+        // this shared phone, and only /auth/logout revokes it. keepalive, so the request survives the
         // navigation that's already under way (see logoutDuringNavigation,
         // which also retries it on the next load if it doesn't make it).
         if (isRedirectingToLogin()) {

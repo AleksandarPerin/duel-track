@@ -169,7 +169,7 @@ Tournament organizers and/or players can register participants for an event. Reg
 |----|-------------|----------|---------------------|
 | REG-01 | TO can add players manually (name, optional WPN player number/email) | Must Have | Player appears in tournament roster within 1 second of submission |
 | REG-02 | TO can import player list via CSV (name, email columns) | Must Have | Up to 512 rows processed; invalid rows flagged with row number and reason |
-| REG-03 | Players can self-register via shareable event link (no account required) | Should Have | Player submits name + optional email; TO approval queue shown |
+| REG-03 | Players can self-register via shareable event link (no account required) | Should Have | Player submits name + optional email; TO approval queue shown. A signed-in player registers themselves, or a friend as a guest by entering a name; the tournament's organizer and judges are refused either way |
 | REG-04 | TO can approve or reject pending self-registrations | Should Have | Status visible in roster; approved players immediately eligible |
 | REG-05 | TO can drop players before round 1 starts (full removal) or between rounds (graceful drop) | Must Have | Pre-round-1 drop removes player entirely; post-round-1 drop preserves past results and record for tiebreaker calculations |
 | REG-06 | Players with existing accounts auto-fill profile data | Should Have | Known email pre-populates name and player number |

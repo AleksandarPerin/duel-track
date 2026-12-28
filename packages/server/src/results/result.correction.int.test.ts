@@ -30,7 +30,7 @@ const url = (t: string, p: string) => `/api/tournaments/${t}/pairings/${p}/resul
 async function pairingsOf(s: Session, t: string, round: number) {
   const res = await s.get(`/api/tournaments/${t}/rounds/${round}/pairings`);
   expectStatus(res, 200, `round ${round} pairings`);
-  return res.json<{ pairings: P[]; results_correctable: boolean; closing_starts_top_cut: boolean }>();
+  return res.json<{ pairings: P[]; results_correctable: boolean; closing_starts_top_cut: boolean; current_round: number }>();
 }
 
 async function standingsOf(s: Session, t: string, round: number) {
@@ -310,6 +310,7 @@ describe('PATCH …/result — top cut', () => {
     await playRound(organizer, id, 1);
     await playRound(organizer, id, 2);
     expect((await pairingsOf(organizer, id, 2)).closing_starts_top_cut).toBe(false);
+    expect((await pairingsOf(organizer, id, 2)).current_round).toBe(3); // an earlier round links on to the latest
     expect((await pairingsOf(organizer, id, 3)).closing_starts_top_cut).toBe(true);
     const swiss = await playRound(organizer, id, 3);
     return { organizer, id, swiss };

@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import type { TournamentExport, TournamentExportRound } from '@dueltrack/shared';
 import { getTournamentExport } from '../api/publicTournament';
 import { ApiError } from '../api/client';
 import { RoundTimer } from '../components/RoundTimer';
 import { formatPercent } from '../format';
+
+const PUBLIC_REFRESH_MS = 30_000;
 
 function outcomeLabel(outcome: string, player1Name: string, player2Name: string): string {
   switch (outcome) {
@@ -49,6 +51,9 @@ export function PublicTournamentPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedRound, setSelectedRound] = useState<number | null>(null);
 
+  // Only the newest reply counts: requests can overlap on a slow connection.
+  const latest = useRef(0);
+
   useEffect(() => {
     if (!tournamentId) return;
     let cancelled = false;
@@ -61,14 +66,15 @@ export function PublicTournamentPage() {
     setData(null);
     setError(null);
     setSelectedRound(null);
+    const request = ++latest.current;
     getTournamentExport(tournamentId, { revalidate })
       .then((result) => {
-        if (cancelled) return;
+        if (cancelled || request !== latest.current) return;
         setData(result);
         setSelectedRound(initialRound(result.rounds, requestedRound));
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (cancelled || request !== latest.current) return;
         setError(
           err instanceof ApiError && err.status === 404
             ? "This tournament doesn't exist, or hasn't started yet."
@@ -81,6 +87,32 @@ export function PublicTournamentPage() {
     // requestedRound and revalidate are deliberately read only at fetch
     // time — refetching on every round pick would be wasteful (see the next
     // effect).
+  }, [tournamentId]);
+
+  // PRD RES-05: an open page keeps up by itself. New data goes through the
+  // effect below, which follows the active round unless one was picked. A
+  // failed refresh keeps what is shown; the next one tries again. Goes on
+  // after the event: the final standings are published once it has ended.
+  useEffect(() => {
+    if (!tournamentId) return;
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      const request = ++latest.current;
+      getTournamentExport(tournamentId, { revalidate: true })
+        .then((result) => {
+          if (request !== latest.current) return;
+          setData(result);
+          setError(null); // it may only just have started
+        })
+        .catch(() => {});
+    };
+    const id = window.setInterval(refresh, PUBLIC_REFRESH_MS);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      latest.current++;
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [tournamentId]);
 
   // ?round changed while the page stays mounted (the round picker below,
