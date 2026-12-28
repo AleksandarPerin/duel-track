@@ -191,7 +191,7 @@ export function RoundPage() {
   }
 
   // Entered here (synced from the offline queue, or found already recorded)
-  // but with no score to show yet: re-read the round once, after a pause, as
+  // but with no score to show yet: re-read the round after a pause, as
   // a queue of results arrives one at a time. Only while the round is open:
   // on a closed one checkForResults reloads the page under the user.
   const unscored =
@@ -200,8 +200,13 @@ export function RoundPage() {
       : 0;
   useEffect(() => {
     if (unscored === 0) return;
-    const id = window.setTimeout(() => void checkForResults(), 1_000);
-    return () => window.clearTimeout(id);
+    const first = window.setTimeout(() => void checkForResults(), 1_000);
+    // Until one succeeds; slowly, as a venue can share one rate limit.
+    const retry = window.setInterval(() => void checkForResults(), 15_000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(retry);
+    };
   }, [unscored, tournamentId, roundNum]);
 
   // Re-reads pairings and standings in place (no "Loading…"), so the row that

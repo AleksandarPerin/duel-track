@@ -124,6 +124,32 @@ test('a result entered offline shows its score once synced, and can then be corr
   await expect(row.getByRole('status')).toHaveText('Result corrected.');
 });
 
+test('a judge gets the score of a synced result even when the first re-read fails', async ({ page, context, request }) => {
+  const judge = await newAccount(request, 'E2E Judge'); // unlike an organizer's, a judge's page does not poll
+  const account = await newAccount(request);
+  const t = await tournamentOwnedBy(request, account, { players: EIGHT, judges: [judge.id], start: true });
+  const match = (await pairings(request, t.id, 1))[0]!;
+  await page.clock.install();
+  await signIn(page, judge);
+  await page.goto(`/t/${t.id}/r/1`);
+  const row = pairingRow(page, match.table);
+  await expect(row.getByRole('button', { name: 'Submit result' })).toBeVisible();
+  let failed = 0;
+  await page.route('**/rounds/1/pairings', (route) => (failed++ === 0
+    ? route.fulfill({ status: 429, json: { error: 'RATE' } })
+    : route.continue()));
+  await context.setOffline(true);
+  await row.getByRole('button', { name: 'Submit result' }).click();
+  await expect(row).toContainText('Queued — will sync');
+  await context.setOffline(false);
+  await expect.poll(() => failed).toBe(1);
+  await expect(row).toContainText('Recorded');
+
+  await page.clock.runFor(20_000);
+  await expect(row).toContainText(`${match.p1} wins 2–0`);
+  await expect(row.getByRole('button', { name: `Correct result for table ${match.table}` })).toBeVisible();
+});
+
 test('a correction that finishes after moving to another round does not replace that round', async ({ page, request }) => {
   const account = await newAccount(request);
   const t = await tournamentOwnedBy(request, account, { players: EIGHT, start: true });
