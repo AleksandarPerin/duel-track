@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { newAccount, tournamentOwnedBy } from './api';
 
 // As a TO, I can correct a wrong result from my phone: while the round is
@@ -42,6 +42,20 @@ async function enterAll(request: APIRequestContext, id: string, { close = false 
 const pairingRow = (page: Page, table: number) =>
   page.getByRole('table').first().getByRole('row').filter({ has: page.getByRole('cell', { name: String(table), exact: true }) });
 
+// Text contrast against the nearest painted background (WCAG 2.x formula).
+// toBeVisible() passes for white text on white.
+const contrast = (button: Locator) => button.evaluate((el) => {
+  const rgba = (css: string) => css.match(/[\d.]+/g)!.map(Number);
+  const luminance = (css: string) => {
+    const [r, g, b] = rgba(css).slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  let painted: Element = el;
+  while (painted.parentElement && rgba(getComputedStyle(painted).backgroundColor)[3] === 0) painted = painted.parentElement;
+  const [hi, lo] = [getComputedStyle(el).color, getComputedStyle(painted).backgroundColor].map(luminance).sort((a, b) => b - a);
+  return (hi! + 0.05) / (lo! + 0.05);
+});
+
 test('while the round is open, a mistyped result can be corrected straight after entering it', async ({ page, request }) => {
   const account = await newAccount(request);
   const t = await tournamentOwnedBy(request, account, { players: EIGHT, start: true });
@@ -56,9 +70,12 @@ test('while the round is open, a mistyped result can be corrected straight after
   await expect(row).toContainText(`${match.p1} wins 2–0`);
   expect(reads).toBe(0); // the pairings limit is shared by everyone on the venue's Wi-Fi
 
-  await row.getByRole('button', { name: `Correct result for table ${match.table}` }).click();
+  const correct = row.getByRole('button', { name: `Correct result for table ${match.table}` });
+  expect(await contrast(correct)).toBeGreaterThanOrEqual(4.5);
+  await correct.click();
   await expect(row.getByLabel(`Correct result, table ${match.table}`)).toBeFocused();
   await expect(row.getByLabel(`Reason, table ${match.table}`)).toHaveCount(0);
+  expect(await contrast(row.getByRole('button', { name: 'Cancel' }))).toBeGreaterThanOrEqual(4.5);
   await row.getByLabel(`Correct result, table ${match.table}`).selectOption({ label: `${match.p2} wins 2–1` });
   await row.getByRole('button', { name: 'Save correction' }).click();
 

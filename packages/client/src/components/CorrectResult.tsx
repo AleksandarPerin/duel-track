@@ -97,7 +97,7 @@ export function CorrectResult({
         <button
           ref={buttonRef}
           type="button"
-          className="button button--ghost"
+          className="button"
           aria-label={`Correct result for table ${pairing.table_number}`}
           disabled={!isOnline}
           onClick={openForm}
@@ -137,7 +137,7 @@ export function CorrectResult({
           <button type="submit" className="button button--primary" disabled={saving || !isOnline}>
             {saving ? 'Saving…' : 'Save correction'}
           </button>
-          <button type="button" className="button button--ghost" disabled={saving} onClick={() => setReplacing(null)}>
+          <button type="button" className="button" disabled={saving} onClick={() => setReplacing(null)}>
             Cancel
           </button>
         </form>
