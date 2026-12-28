@@ -9,6 +9,9 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Opening an API address (a PDF, signing in with Google) must reach the
+      // server, not the cached app.
+      workbox: { navigateFallbackDenylist: [/^\/api\//] },
       // No runtimeCaching entries for /api/* — offline data access is handled
       // deliberately by the IndexedDB layer in src/offline/ (with its own
       // online-first-then-cache-fallback logic), not by the service worker.

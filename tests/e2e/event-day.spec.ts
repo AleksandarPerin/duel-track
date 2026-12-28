@@ -233,6 +233,7 @@ test('a judge whose result was saved is not told to undo the TO’s later correc
   await signIn(page, judge);
   await page.goto(`/t/${t.id}/r/1`);
   const row = pairingRow(page, 1);
+  await expect(row.getByRole('button', { name: 'Submit result' })).toBeVisible();
   await context.setOffline(true);
   await row.getByRole('button', { name: 'Submit result' }).click(); // player 1 wins 2–0
   await expect(row).toContainText('Queued');

@@ -132,8 +132,10 @@ test('a round page opened offline loads by itself once the connection is back', 
   const organizer = await newAccount(request);
   const t = await tournamentOwnedBy(request, organizer, { players: EIGHT, start: true });
   await signIn(page, organizer);
+  const round1 = page.getByRole('listitem').filter({ hasText: t.name }).getByRole('link', { name: /Round 1/ });
+  await expect(round1).toBeVisible();
   await page.context().setOffline(true);
-  await page.getByRole('listitem').filter({ hasText: t.name }).getByRole('link', { name: /Round 1/ }).click();
+  await round1.click();
   await expect(page.getByRole('alert')).toBeVisible();
   await page.context().setOffline(false);
   await expect(page.getByRole('heading', { name: /^Round 1/ })).toBeVisible();

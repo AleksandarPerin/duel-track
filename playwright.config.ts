@@ -1,15 +1,14 @@
 import { defineConfig } from '@playwright/test';
 
 // End-to-end tests: the real API server (tsx, as in `npm run dev`) against its
-// own database, and the production client build served by `vite preview`,
-// whose /api proxy points at that server. Every test runs on a 375px-wide
+// own database, also serving the production client build, as it does on the
+// host (CLIENT_DIST). Every test runs on a 375px-wide
 // touch screen: a judge's or organizer's phone at the venue.
 //
 // Databases: E2E_DATABASE_URL / E2E_REDIS_URL override the docker-compose
 // defaults (CI). packages/server/test/prepareE2eDb.mts empties both before the server starts.
 
-const API_PORT = 3100;
-const WEB_PORT = 4173;
+const PORT = 4173;
 const databaseUrl =
   process.env.E2E_DATABASE_URL ?? 'postgres://dueltrack:dueltrack_dev@localhost:5432/dueltrack_e2e_test';
 const redisUrl = process.env.E2E_REDIS_URL ?? 'redis://localhost:6379/14';
@@ -26,7 +25,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL: `http://localhost:${WEB_PORT}`,
+    baseURL: `http://localhost:${PORT}`,
     browserName: 'chromium',
     viewport: { width: 375, height: 667 },
     isMobile: true,
@@ -36,33 +35,27 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'tsx packages/server/test/prepareE2eDb.mts && tsx packages/server/src/index.ts',
-      url: `http://localhost:${API_PORT}/health`,
+      command: 'npm run build -w @dueltrack/client && tsx packages/server/test/prepareE2eDb.mts && tsx packages/server/src/index.ts',
+      url: `http://localhost:${PORT}/health`,
       reuseExistingServer: false,
-      timeout: 60_000,
+      timeout: 120_000,
       // Server warnings and errors (LOG_LEVEL below) appear in the test output.
       stdout: 'pipe',
       env: {
         NODE_ENV: 'test',
         LOG_LEVEL: 'warn',
-        PORT: String(API_PORT),
+        PORT: String(PORT),
+        CLIENT_DIST: 'packages/client/dist',
         DATABASE_URL: databaseUrl,
         REDIS_URL: redisUrl,
         JWT_SECRET: 'e2e-access-secret-not-for-production',
         JWT_REFRESH_SECRET: 'e2e-refresh-secret-not-for-production',
-        CORS_ORIGIN: `http://localhost:${WEB_PORT}`,
+        CORS_ORIGIN: `http://localhost:${PORT}`,
         // Tests sign up and sign in far more often than a venue does. Limits on
         // signed-in requests count per user, so they stay at their defaults.
         AUTH_IP_RATE_LIMIT_MAX: '1000',
         IP_RATE_LIMIT_MAX: '100000',
       },
-    },
-    {
-      command: `npm run build -w @dueltrack/client && npm exec -w @dueltrack/client -- vite preview --port ${WEB_PORT} --strictPort`,
-      url: `http://localhost:${WEB_PORT}`,
-      reuseExistingServer: false,
-      timeout: 120_000,
-      env: { VITE_API_URL: `http://localhost:${API_PORT}` },
     },
   ],
 });

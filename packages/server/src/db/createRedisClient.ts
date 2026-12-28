@@ -21,3 +21,9 @@ export function createRedisClient(overrides: RedisOptions = {}): Redis {
     ...overrides,
   });
 }
+
+// quit() waits for an answer, which never comes while Redis is unreachable.
+export async function closeRedisClient(client: Redis): Promise<void> {
+  if (client.status === 'ready') await client.quit();
+  else client.disconnect();
+}

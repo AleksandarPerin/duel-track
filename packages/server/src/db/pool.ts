@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { databaseSsl } from '../config/hosting';
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -6,19 +7,12 @@ if (!connectionString) {
   throw new Error('DATABASE_URL environment variable is required');
 }
 
-const ssl =
-  process.env.NODE_ENV === 'production'
-    ? { rejectUnauthorized: true }
-    : process.env.DATABASE_SSL === 'true'
-      ? { rejectUnauthorized: false }
-      : false;
-
 export const pool = new Pool({
   connectionString,
   max: Number(process.env.POOL_MAX ?? 20),
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 2_000,
-  ssl,
+  ssl: databaseSsl(process.env),
   // Prevent runaway queries from holding connections (PRD §6.4)
   options: '-c statement_timeout=5000',
 });

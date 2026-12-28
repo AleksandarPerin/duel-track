@@ -21,6 +21,7 @@ import {
   signInKey,
 } from '../middleware/rateLimits';
 import { queuePasswordWork } from './passwordQueue';
+import { allowedOrigins } from '../config/hosting';
 import {
   JWT_ISSUER,
   JWT_AUDIENCE,
@@ -285,7 +286,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
     const OAUTH_CALLBACK_PATH = '/api/auth/oauth/google/callback';
     const OAUTH_STATE_COOKIE = 'oauth_state';
     const OAUTH_STATE_TTL_S = 600; // 10 minutes — enough for a user to complete the Google consent screen
-    const FRONTEND_URL = (process.env.CORS_ORIGIN?.split(',')[0] ?? 'http://localhost:5173').replace(/\/+$/, '');
+    const FRONTEND_URL = allowedOrigins(process.env)[0]!;
 
     // GET /api/auth/oauth/google — redirect the browser to Google's consent screen
     fastify.get('/oauth/google', {
