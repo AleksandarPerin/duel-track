@@ -6,7 +6,6 @@ import { OAuth2Client } from 'google-auth-library';
 import { RegisterSchema, LoginSchema } from './auth.schemas';
 import {
   registerUser,
-  verifyCredentials,
   getUserById,
   incrementTokenVersion,
 } from './auth.service';
@@ -14,12 +13,13 @@ import { verifyGoogleIdToken, findOrCreateOAuthUser } from './oauth.service';
 import { AppError } from '../errors/AppError';
 import {
   AUTH_IP_RATE_LIMIT,
-  FAILED_SIGN_IN_RATE_LIMIT,
-  failedSignInKey,
   perUser,
   sendRateLimited,
-  signInKey,
 } from '../middleware/rateLimits';
+import { emailLinkRoutes } from './emailLinks.routes';
+import { sendConfirmation } from './emailLinks.service';
+import { createEmailLimit, sendTooManyEmails } from './emailLimits';
+import { AUTH_RATE_LIMIT, createPasswordCheck } from './passwordCheck';
 import { queuePasswordWork } from './passwordQueue';
 import { allowedOrigins } from '../config/hosting';
 import {
@@ -34,12 +34,6 @@ const ACCESS_EXPIRY_S = Number(process.env.JWT_ACCESS_EXPIRY_S ?? 900);      // 
 const REFRESH_EXPIRY_S = Number(process.env.JWT_REFRESH_EXPIRY_S ?? 604_800); // 7 days
 
 const JWT_SIGN_OPTIONS = { issuer: JWT_ISSUER, audience: JWT_AUDIENCE } as const;
-
-// Per account: sign-in attempts from one address, session renewals, sign-outs.
-const AUTH_RATE_LIMIT = {
-  max: Number(process.env.AUTH_RATE_LIMIT_MAX ?? 10),
-  timeWindow: Number(process.env.AUTH_RATE_LIMIT_WINDOW_MS ?? 60_000),
-};
 
 function requireEnv(name: string): string {
   const v = process.env[name];
@@ -97,12 +91,16 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
     return result.data;
   }
 
+  await fastify.register(emailLinkRoutes);
+
   // GET /api/auth/csrf — SPA calls this once to prime the double-submit cookie
   // before making any state-mutating request.
   fastify.get('/csrf', async (_req, reply) => {
     const token = await reply.generateCsrf();
     return reply.send({ csrfToken: token });
   });
+
+  const emailLimit = createEmailLimit(fastify);
 
   fastify.post<{ Body: unknown }>('/register', {
     config: { rateLimit: AUTH_IP_RATE_LIMIT },
@@ -117,13 +115,25 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
 
       const { email, display_name, password } = parsed.data;
 
+      const wait = await emailLimit(request, email);
+      if (wait !== null) return sendTooManyEmails(reply, wait);
+
       try {
         const user = await queuePasswordWork(() => registerUser(email, display_name, password));
+        // The account stays when this fails: the page offers to send it again.
+        const emailSent = await sendConfirmation(user).then(
+          () => true,
+          (err: unknown) => {
+            request.log.error(err);
+            return false;
+          },
+        );
         return reply.code(201).send({
           id: user.id,
           email: user.email,
           display_name: user.display_name,
           role: user.role,
+          email_sent: emailSent,
         });
       } catch (err) {
         if (err instanceof AppError && err.code === 'EMAIL_TAKEN') {
@@ -135,14 +145,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
     },
   });
 
-  // On top of the per-address limit. Runs after the body is validated, so the
-  // email is present and lower-cased.
-  const limitSignIn = fastify.createRateLimit({
-    ...AUTH_RATE_LIMIT,
-    keyGenerator: (request) => signInKey(request.ip, LoginSchema.parse(request.body).email),
-  });
-
-  const limitFailures = fastify.createRateLimit({ ...FAILED_SIGN_IN_RATE_LIMIT, keyGenerator: failedSignInKey });
+  const checkPassword = createPasswordCheck(fastify);
 
   fastify.post<{ Body: unknown }>('/login', {
     config: { rateLimit: AUTH_IP_RATE_LIMIT },
@@ -157,29 +160,11 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
 
       const { email, password } = parsed.data;
 
-      const attempts = await limitSignIn(request);
-      if (!attempts.isAllowed && attempts.isExceeded) {
-        return sendRateLimited(reply, attempts.ttlInSeconds);
-      }
-
       try {
-        const checked = await queuePasswordWork(async () => {
-          // Counted before the check, and given back unless the password was wrong. The queue
-          // runs one at a time, so people signing in at once don't use it up.
-          const failures = await limitFailures(request);
-          if (!failures.isAllowed && failures.isExceeded) return { retryAfter: failures.ttlInSeconds };
-          try {
-            const verified = await verifyCredentials(email, password);
-            await limitFailures(request, { refund: true });
-            return { user: verified };
-          } catch (err) {
-            const wrongPassword = err instanceof AppError && err.code === 'INVALID_CREDENTIALS';
-            if (!wrongPassword) await limitFailures(request, { refund: true });
-            throw err;
-          }
-        });
+        const checked = await checkPassword(request, email, password);
         if (!checked.user) return sendRateLimited(reply, checked.retryAfter);
         const { user } = checked;
+        if (!user.email_verified_at) return reply.code(403).send({ error: 'EMAIL_NOT_CONFIRMED' });
         const { accessToken, refreshToken } = signTokens(
           user.id,
           user.role,

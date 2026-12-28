@@ -1,3 +1,5 @@
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { expect } from 'vitest';
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fastify';
 import { buildApp } from '../src/app';
 import { pool } from '../src/db/pool';
@@ -33,6 +35,26 @@ export async function resetDb(): Promise<void> {
     await pool.query(`TRUNCATE ${rows.map((r) => `"${r.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`);
   }
   await redis.flushdb();
+  writeFileSync(process.env.EMAIL_OUTBOX!, '');
+}
+
+export function emailsTo(email: string): { to: string; subject: string; text: string }[] {
+  appendFileSync(process.env.EMAIL_OUTBOX!, ''); // make sure it exists
+  return readFileSync(process.env.EMAIL_OUTBOX!, 'utf8').split('\n').filter(Boolean)
+    .map((line) => JSON.parse(line)).filter((m) => m.to === email);
+}
+
+// The token in the nth link to `page` emailed to this address. Waits for it:
+// some emails go out after the response.
+export async function emailedToken(email: string, page: 'confirm-email' | 'reset-password', nth = 1): Promise<string> {
+  const tokens = () => emailsTo(email).flatMap((m) => m.text.match(new RegExp(`/${page}#([0-9a-f]{64})`))?.[1] ?? []);
+  await expect.poll(() => tokens().length, { timeout: 3_000 }).toBeGreaterThanOrEqual(nth);
+  return tokens()[nth - 1]!;
+}
+
+export async function confirmEmail(app: FastifyInstance, email: string, password = 'correct-horse-battery-9'): Promise<void> {
+  const token = await emailedToken(email, 'confirm-email');
+  expectStatus(await new Session(app).post('/api/auth/confirm-email', { token, password }), 200, 'confirm email');
 }
 
 // A string body is sent as text/plain (e.g. CSV import); anything else as JSON.
@@ -97,6 +119,8 @@ export async function signUp(app: FastifyInstance, name = `User ${++userSeq}`): 
   const password = 'correct-horse-battery-9';
   const reg = await s.post('/api/auth/register', { email, display_name: name, password });
   expectStatus(reg, 201, 'register');
+  // The emailed link has its own tests; using it here would slow every test down.
+  await pool.query('UPDATE users SET email_verified_at = NOW() WHERE email = $1', [email]);
   const login = await s.post('/api/auth/login', { email, password });
   expectStatus(login, 200, 'login');
   s.user = reg.json();

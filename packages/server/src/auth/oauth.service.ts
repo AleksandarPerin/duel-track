@@ -47,7 +47,7 @@ export async function verifyGoogleIdToken(
   };
 }
 
-const SAFE_USER_COLUMNS = 'id, email, display_name, role, token_version, profile_public, created_at';
+const SAFE_USER_COLUMNS = 'id, email, display_name, role, token_version, profile_public, created_at, email_verified_at';
 
 // A verified Google email proves the caller controls that mailbox, but NOT
 // that they own a pre-existing DuelTrack account with the same email — that
@@ -57,6 +57,9 @@ const SAFE_USER_COLUMNS = 'id, email, display_name, role, token_version, profile
 // receive the victim's Google-authenticated session once they log in
 // ("pre-hijacking"). So a Google login only ever attaches to a NEW user or an
 // existing account that is already password-less (itself OAuth-created).
+// TODO before enabling Google sign-in: a password reset gives a Google
+// account a password, which shuts Google out of it. Accounts with a confirmed
+// address could be linked, except those made before confirming existed.
 function assertLinkable(existing: UserRow): SafeUserRow {
   if (existing.password_hash !== null) {
     throw new AppError(
@@ -73,7 +76,7 @@ export async function findOrCreateOAuthUser(
   displayName: string,
 ): Promise<SafeUserRow> {
   const { rows: existing } = await pool.query<UserRow>(
-    `SELECT id, email, display_name, password_hash, role, token_version, profile_public, created_at
+    `SELECT id, email, display_name, password_hash, role, token_version, profile_public, created_at, email_verified_at
      FROM users WHERE email = $1`,
     [email],
   );
@@ -82,8 +85,8 @@ export async function findOrCreateOAuthUser(
   // Rely on the UNIQUE constraint to resolve a concurrent registration race
   // rather than a pre-check SELECT (same approach as registerUser).
   const { rows: inserted } = await pool.query<SafeUserRow>(
-    `INSERT INTO users (email, display_name, password_hash)
-     VALUES ($1, $2, NULL)
+    `INSERT INTO users (email, display_name, password_hash, email_verified_at)
+     VALUES ($1, $2, NULL, NOW())
      ON CONFLICT (email) DO NOTHING
      RETURNING ${SAFE_USER_COLUMNS}`,
     [email, displayName],
@@ -94,7 +97,7 @@ export async function findOrCreateOAuthUser(
   // since the row that won the race could in principle be a password account
   // created in the same instant.
   const { rows: retry } = await pool.query<UserRow>(
-    `SELECT id, email, display_name, password_hash, role, token_version, profile_public, created_at
+    `SELECT id, email, display_name, password_hash, role, token_version, profile_public, created_at, email_verified_at
      FROM users WHERE email = $1`,
     [email],
   );

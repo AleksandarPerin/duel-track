@@ -22,12 +22,16 @@ function getDummyHash(): Promise<string> {
   return dummyHashPromise;
 }
 
+export const hashPassword = (password: string) => bcrypt.hash(password, getBcryptRounds());
+
+// The account can't be used until its email address is confirmed
+// (emailLinks.service.ts).
 export async function registerUser(
   email: string,
   displayName: string,
   password: string,
 ): Promise<SafeUserRow> {
-  const passwordHash = await bcrypt.hash(password, getBcryptRounds());
+  const passwordHash = await hashPassword(password);
 
   // Rely on the DB UNIQUE constraint (no pre-check SELECT to avoid TOCTOU).
   // pg error code 23505 = unique_violation.
@@ -36,7 +40,7 @@ export async function registerUser(
     ({ rows } = await pool.query<SafeUserRow>(
       `INSERT INTO users (email, display_name, password_hash)
        VALUES ($1, $2, $3)
-       RETURNING id, email, display_name, role, token_version, profile_public, created_at`,
+       RETURNING id, email, display_name, role, token_version, profile_public, created_at, email_verified_at`,
       [email, displayName, passwordHash],
     ));
   } catch (err: unknown) {
@@ -61,7 +65,7 @@ export async function verifyCredentials(
   password: string,
 ): Promise<SafeUserRow> {
   const { rows } = await pool.query<UserRow>(
-    `SELECT id, email, display_name, password_hash, role, token_version, profile_public, created_at
+    `SELECT id, email, display_name, password_hash, role, token_version, profile_public, created_at, email_verified_at
      FROM users WHERE email = $1`,
     [email],
   );
@@ -82,7 +86,7 @@ export async function verifyCredentials(
 
 export async function getUserById(id: string): Promise<SafeUserRow | null> {
   const { rows } = await pool.query<SafeUserRow>(
-    `SELECT id, email, display_name, role, token_version, profile_public, created_at
+    `SELECT id, email, display_name, role, token_version, profile_public, created_at, email_verified_at
      FROM users WHERE id = $1`,
     [id],
   );

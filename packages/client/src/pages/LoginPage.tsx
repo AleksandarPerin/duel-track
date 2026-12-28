@@ -1,7 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { LeftBehindNotice } from '../components/AppHeader';
-import { signInErrorMessage } from '../api/errorMessages';
+import { ResendConfirmation } from '../components/ResendConfirmation';
+import { isEmailUnconfirmed, signInErrorMessage } from '../api/errorMessages';
 import { signIn } from '../api/signIn';
 import { useAuth } from '../hooks/useAuth';
 import { isSafeRedirect, redirectQuery } from '../safeRedirect';
@@ -23,11 +24,14 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // The address to confirm, when that is why signing in failed.
+  const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setUnconfirmed(null);
     setSubmitting(true);
     try {
       const user = await signIn(email, password);
@@ -36,6 +40,7 @@ export function LoginPage() {
       navigate(isSafeRedirect(redirect) ? redirect : '/dashboard', { replace: true });
     } catch (err) {
       setError(signInErrorMessage(err));
+      if (isEmailUnconfirmed(err)) setUnconfirmed(email);
     } finally {
       setSubmitting(false);
     }
@@ -78,6 +83,10 @@ export function LoginPage() {
             {submitting ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
+        {unconfirmed && <ResendConfirmation email={unconfirmed} />}
+        <p className="auth-card__footnote auth-card__switch">
+          <Link to={`/forgot-password${redirectQuery(searchParams.get('redirect'))}`}>Forgot your password?</Link>
+        </p>
         <p className="auth-card__footnote auth-card__switch">
           No account yet? <Link to={`/signup${redirectQuery(searchParams.get('redirect'))}`}>Create an account</Link>
         </p>

@@ -1,14 +1,13 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { register } from '../api/auth';
-import { signIn } from '../api/signIn';
-import { useAuth } from '../hooks/useAuth';
-import { isSafeRedirect, redirectQuery } from '../safeRedirect';
+import { rememberRedirect } from '../afterConfirming';
+import { AuthCard } from '../components/AuthCard';
+import { ResendConfirmation } from '../components/ResendConfirmation';
+import { redirectQuery } from '../safeRedirect';
 import { EMAIL_MAX, NAME_MAX, PASSWORD_MAX, PASSWORD_MIN, signUpErrorMessage } from './signUpError';
 
 export function SignUpPage() {
-  const { setUser } = useAuth();
-  const navigate = useNavigate();
   // A player sent here from a tournament's sign-up link (via /login) goes
   // back to it afterwards; anyone else lands on the dashboard.
   const [searchParams] = useSearchParams();
@@ -17,39 +16,28 @@ export function SignUpPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  // The account exists but signing in failed (network blip, rate limit):
-  // creating it again would only say EMAIL_TAKEN, so send them to sign in.
-  const [created, setCreated] = useState(false);
+  // Set once the account exists; it needs its email confirmed first.
+  const [created, setCreated] = useState<{ emailSent: boolean } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // Submitting disables the focused button, which drops focus to <body>;
   // put it on what changed instead, so keyboard and screen-reader users
   // carry on from there.
   const errorRef = useRef<HTMLParagraphElement>(null);
-  const createdRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (error) errorRef.current?.focus();
   }, [error]);
-  useEffect(() => {
-    if (created) createdRef.current?.focus();
-  }, [created]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
-      await register(email, name, password);
+      const { email_sent } = await register(email, name, password);
+      rememberRedirect(redirect);
+      setCreated({ emailSent: email_sent });
     } catch (err) {
       setError(signUpErrorMessage(err));
-      setSubmitting(false);
-      return;
-    }
-    try {
-      const user = await signIn(email, password);
-      setUser(user);
-      navigate(isSafeRedirect(redirect) ? redirect : '/dashboard', { replace: true });
-    } catch {
-      setCreated(true);
+    } finally {
       setSubmitting(false);
     }
   }
@@ -58,17 +46,20 @@ export function SignUpPage() {
 
   if (created) {
     return (
-      <main className="page page--centered">
-        <div className="auth-card">
-          <h1 ref={createdRef} tabIndex={-1}>
-            Account created
-          </h1>
-          <p role="alert">Your account was created, but signing in did not work just now.</p>
-          <Link to={signInLink} className="button button--primary">
-            Sign in
-          </Link>
-        </div>
-      </main>
+      <AuthCard key="created" title="Check your email" announce>
+        {created.emailSent ? (
+          <p>
+            We sent a link to <strong>{email}</strong>. Open it and enter your password to
+            finish. It can take a minute to arrive; check your spam folder too.
+          </p>
+        ) : (
+          <p role="alert">Your account was created, but the email could not be sent.</p>
+        )}
+        <ResendConfirmation email={email} />
+        <p className="auth-card__footnote auth-card__switch">
+          Confirmed it? <Link to={signInLink}>Sign in</Link>
+        </p>
+      </AuthCard>
     );
   }
 

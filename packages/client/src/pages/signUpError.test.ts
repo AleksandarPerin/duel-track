@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ApiError } from '../api/client';
-import { signUpErrorMessage } from './signUpError';
+import { newPasswordErrorMessage, signUpErrorMessage } from './signUpError';
 
 // Error shapes are the server's: auth.routes.ts (EMAIL_TAKEN 409,
 // VALIDATION_ERROR 400 with zod's flatten() details), app.ts's error handler
@@ -57,5 +57,15 @@ describe('signUpErrorMessage', () => {
     expect(signUpErrorMessage(new ApiError(500, 'INTERNAL_ERROR'))).toBe(
       'Sign-up failed. Please try again.',
     );
+  });
+});
+
+describe('newPasswordErrorMessage', () => {
+  it.each([
+    [new ApiError(400, 'LINK_INVALID'), 'This link has expired or was already used.'],
+    [validation({ password: ['Password is too common'] }), 'That password is too common. Choose a different one.'],
+    [new ApiError(503, 'SERVER_BUSY'), 'DuelTrack is busy right now. Wait a few seconds, then try again.'],
+  ])('%s', (err, message) => {
+    expect(newPasswordErrorMessage(err)).toBe(message);
   });
 });

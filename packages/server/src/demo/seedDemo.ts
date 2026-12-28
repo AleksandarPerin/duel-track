@@ -1,3 +1,4 @@
+import { pool } from '../db/pool';
 import { AppError } from '../errors/AppError';
 import { registerUser } from '../auth/auth.service';
 import { createTournament, addGuestPlayer } from '../tournaments/tournament.service';
@@ -39,6 +40,9 @@ export async function seedDemo(): Promise<{ tournamentId: string }> {
     }
     throw err;
   }
+
+  // Nobody can read this address's email.
+  await pool.query('UPDATE users SET email_verified_at = NOW() WHERE id = $1', [organizer.id]);
 
   const tournament = await createTournament(organizer.id, {
     name: 'Demo Friday Night Magic',

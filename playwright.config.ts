@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { EMAIL_OUTBOX } from './tests/e2e/outbox';
 
 // End-to-end tests: the real API server (tsx, as in `npm run dev`) against its
 // own database, also serving the production client build, as it does on the
@@ -50,11 +51,14 @@ export default defineConfig({
         REDIS_URL: redisUrl,
         JWT_SECRET: 'e2e-access-secret-not-for-production',
         JWT_REFRESH_SECRET: 'e2e-refresh-secret-not-for-production',
+        EMAIL_OUTBOX,
         CORS_ORIGIN: `http://localhost:${PORT}`,
         // Tests sign up and sign in far more often than a venue does. Limits on
         // signed-in requests count per user, so they stay at their defaults.
         AUTH_IP_RATE_LIMIT_MAX: '1000',
         IP_RATE_LIMIT_MAX: '100000',
+        EMAIL_IP_HOUR_MAX: '100000',
+        EMAIL_IP_DAY_MAX: '100000',
       },
     },
   ],

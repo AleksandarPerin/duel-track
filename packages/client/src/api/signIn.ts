@@ -2,7 +2,7 @@ import { clearPendingLogout, completePendingLogout, login, type LoginResponse } 
 import { setSessionUserId } from './sessionUser';
 import { resumeAuthRequired } from '../offline/syncQueue';
 
-// Every way into a session goes through here (LoginPage, SignUpPage), so the
+// Every way into a session goes through here (LoginPage, ConfirmEmailPage), so the
 // offline result queue and a half-finished sign-out are handled the same way.
 // The caller stores the returned user in AuthContext and navigates.
 export async function signIn(email: string, password: string): Promise<LoginResponse> {

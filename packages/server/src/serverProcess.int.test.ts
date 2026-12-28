@@ -81,6 +81,12 @@ describe('the server process', () => {
       for (const url of [`/register/${TOKEN}`, `/api/public/register/${TOKEN}`, `/login?redirect=%2Fregister%2F${TOKEN}`]) {
         await fetch(`http://127.0.0.1:${PORT}${url}`);
       }
+      // Email links: the token comes after the # or in the body.
+      for (const page of ['confirm-email', 'reset-password']) {
+        await fetch(`http://127.0.0.1:${PORT}/api/auth/${page}`, {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: TOKEN, password: 'long-enough-1' }),
+        });
+      }
       await expect.poll(log).toContain('"url":"/login"');
       expect(log()).toContain('"url":"/api/public/register/[token]"');
       expect(log()).not.toContain(TOKEN);
