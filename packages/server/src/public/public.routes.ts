@@ -7,6 +7,7 @@ import { writeAuditLog } from '../audit/audit.service';
 import { SubmitRegistrationSchema } from '../registrations/registration.schemas';
 import { getPublicTournamentInfo, submitRegistration } from '../registrations/registration.service';
 import { buildPairingsPdf, type PairingRow } from './pairings-pdf';
+import { AUTH_IP_RATE_LIMIT, PUBLIC_RATE_LIMIT } from '../middleware/rateLimits';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ROUND_RE = /^\d+$/;
@@ -40,20 +41,8 @@ function parseRoundNumber(v: string): number | null {
   return n >= 1 ? n : null;
 }
 
-const PUBLIC_RATE_LIMIT = {
-  max: Number(process.env.PUBLIC_RATE_LIMIT_MAX ?? 100),
-  timeWindow: Number(process.env.PUBLIC_RATE_LIMIT_WINDOW_MS ?? 60_000),
-};
-
-// Registration submission is a DB write with no auth and no per-guest
-// uniqueness constraint — reusing PUBLIC_RATE_LIMIT (built for read-only
-// endpoints) would let a single IP flood a tournament's approval queue with
-// up to 100 garbage entries/min. Match the stricter tier already used for
-// /login and /register instead (auth.routes.ts).
-const REGISTRATION_SUBMIT_RATE_LIMIT = {
-  max: Number(process.env.AUTH_RATE_LIMIT_MAX ?? 10),
-  timeWindow: Number(process.env.AUTH_RATE_LIMIT_WINDOW_MS ?? 60_000),
-};
+// Rendering a PDF costs far more than a read, and the app never asks for one by itself.
+const PDF_RATE_LIMIT = { ...PUBLIC_RATE_LIMIT, max: Math.min(100, PUBLIC_RATE_LIMIT.max) };
 
 // Short public cache: real-time feel without hammering DB on every auto-refresh tick
 const PUBLIC_CACHE = 'public, max-age=15, stale-while-revalidate=30';
@@ -388,7 +377,7 @@ const publicRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get<{ Params: Params }>(
     '/tournaments/:id/rounds/:roundNumber/pairings/pdf',
     {
-      config: { rateLimit: PUBLIC_RATE_LIMIT },
+      config: { rateLimit: PDF_RATE_LIMIT },
       handler: async (request, reply) => {
         const id = parseUUID(request.params.id);
         const rn = parseRoundNumber(request.params.roundNumber);
@@ -460,7 +449,9 @@ const publicRoutes: FastifyPluginAsync = async (fastify) => {
   // when a valid session cookie is present but never rejects the request —
   // logged-in callers register as themselves, anonymous callers as a guest.
   fastify.post<{ Params: { token: string }; Body: unknown }>('/register/:token', {
-    config: { rateLimit: REGISTRATION_SUBMIT_RATE_LIMIT },
+    // A DB write open to anyone: the stricter limit of the sign-up routes, since
+    // PUBLIC_RATE_LIMIT would let one address flood the approval queue.
+    config: { rateLimit: AUTH_IP_RATE_LIMIT },
     preHandler: [optionalAuthenticate, fastify.csrfProtection],
     handler: async (request, reply) => {
       const token = parseToken(request.params.token);

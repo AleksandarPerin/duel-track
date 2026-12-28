@@ -68,7 +68,7 @@ test('while the round is open, a mistyped result can be corrected straight after
   await row.getByRole('button', { name: 'Submit result' }).click();
   await expect(row.getByRole('button', { name: `Correct result for table ${match.table}` })).toBeVisible();
   await expect(row).toContainText(`${match.p1} wins 2–0`);
-  expect(reads).toBe(0); // the pairings limit is shared by everyone on the venue's Wi-Fi
+  expect(reads).toBe(0); // each read counts towards the pairings rate limit
 
   const correct = row.getByRole('button', { name: `Correct result for table ${match.table}` });
   expect(await contrast(correct)).toBeGreaterThanOrEqual(4.5);

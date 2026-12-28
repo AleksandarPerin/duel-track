@@ -5,6 +5,7 @@ import { writeAuditLog } from '../audit/audit.service';
 import { pool } from '../db/pool';
 import { getRoundStandings, publishRoundStandings } from './standings.service';
 import { publishTournamentEvent } from '../ws/broadcaster';
+import { perUser } from '../middleware/rateLimits';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -45,10 +46,10 @@ async function safePublish(
   }
 }
 
-const STANDINGS_RATE_LIMIT = {
+const STANDINGS_RATE_LIMIT = perUser({
   max: Number(process.env.STANDINGS_RATE_LIMIT_MAX ?? 60),
   timeWindow: Number(process.env.STANDINGS_RATE_LIMIT_WINDOW_MS ?? 60_000),
-};
+});
 
 const standingsRoutes: FastifyPluginAsync = async (fastify) => {
   // Get standings for a specific round (organizer sees all; others only see published)

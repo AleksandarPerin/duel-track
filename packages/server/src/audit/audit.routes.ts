@@ -3,11 +3,12 @@ import { z } from 'zod';
 import { authenticate } from '../middleware/authenticate';
 import { AppError } from '../errors/AppError';
 import { listAuditLog } from './audit.service';
+import { perUser } from '../middleware/rateLimits';
 
-const AUDIT_RATE_LIMIT = {
+const AUDIT_RATE_LIMIT = perUser({
   max: Number(process.env.AUDIT_RATE_LIMIT_MAX ?? 60),
   timeWindow: Number(process.env.AUDIT_RATE_LIMIT_WINDOW_MS ?? 60_000),
-};
+});
 
 const IdParamSchema = z.string().uuid();
 

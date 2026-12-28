@@ -5,7 +5,7 @@ import { searchArchive } from './archive.service';
 
 // A search endpoint doing an ILIKE scan plus a per-row LATERAL join for
 // player counts across up to 50 rows/request is meaningfully more expensive
-// than the per-ID lookups PUBLIC_RATE_LIMIT (100/60s, public.routes.ts) was
+// than the per-ID lookups PUBLIC_RATE_LIMIT (rateLimits.ts) was
 // calibrated for, and this is the first unauthenticated cross-organizer
 // listing endpoint in the app — a lower ceiling limits scraping/enumeration
 // value.

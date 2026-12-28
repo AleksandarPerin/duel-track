@@ -19,9 +19,7 @@ function parseRoundNumber(v: string): number | null {
   return n >= 1 ? n : null;
 }
 
-// More generous than PUBLIC_RATE_LIMIT (100/min, anonymous tier in
-// public.routes.ts) since each caller is a known, revocable token — but
-// still capped. IP-keyed (the @fastify/rate-limit default): keying by
+// Each caller is a known, revocable token, but still capped. IP-keyed (the @fastify/rate-limit default): keying by
 // apiToken.tokenId is NOT viable here because the rate-limit hook runs at
 // onRequest, before the preHandler that decodes the token — apiToken would
 // still be undefined when the limiter reads it. Don't attempt a custom

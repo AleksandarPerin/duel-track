@@ -6,6 +6,7 @@ import { writeAuditLog } from '../audit/audit.service';
 import { DecideRegistrationSchema } from './registration.schemas';
 import { listRegistrations, getRegistrationLink, decideRegistration } from './registration.service';
 import type { RegistrationStatus } from '@dueltrack/shared';
+import { perUser } from '../middleware/rateLimits';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUS_VALUES = new Set(['pending', 'approved', 'rejected']);
@@ -14,10 +15,10 @@ function parseUUID(v: string): string | null {
   return UUID_RE.test(v) ? v : null;
 }
 
-const REGISTRATION_RATE_LIMIT = {
+const REGISTRATION_RATE_LIMIT = perUser({
   max: Number(process.env.REGISTRATION_RATE_LIMIT_MAX ?? 60),
   timeWindow: Number(process.env.REGISTRATION_RATE_LIMIT_WINDOW_MS ?? 60_000),
-};
+});
 
 function handleError(err: unknown, reply: FastifyReply) {
   if (!(err instanceof AppError)) throw err;

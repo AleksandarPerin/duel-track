@@ -11,6 +11,7 @@ import {
   getHeadToHead,
   listMyAssignments,
 } from './profile.service';
+import { perUser } from '../middleware/rateLimits';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -18,20 +19,20 @@ function parseUUID(v: string): string | null {
   return UUID_RE.test(v) ? v : null;
 }
 
-const CLAIM_RATE_LIMIT = {
+const CLAIM_RATE_LIMIT = perUser({
   max: Number(process.env.CLAIM_RATE_LIMIT_MAX ?? 30),
   timeWindow: Number(process.env.CLAIM_RATE_LIMIT_WINDOW_MS ?? 60_000),
-};
+});
 
-const HEAD_TO_HEAD_RATE_LIMIT = {
+const HEAD_TO_HEAD_RATE_LIMIT = perUser({
   max: Number(process.env.HEAD_TO_HEAD_RATE_LIMIT_MAX ?? 60),
   timeWindow: Number(process.env.HEAD_TO_HEAD_RATE_LIMIT_WINDOW_MS ?? 60_000),
-};
+});
 
-const ASSIGNMENTS_RATE_LIMIT = {
+const ASSIGNMENTS_RATE_LIMIT = perUser({
   max: Number(process.env.ASSIGNMENTS_RATE_LIMIT_MAX ?? 60),
   timeWindow: Number(process.env.ASSIGNMENTS_RATE_LIMIT_WINDOW_MS ?? 60_000),
-};
+});
 
 function handleError(err: unknown, reply: FastifyReply) {
   if (!(err instanceof AppError)) throw err;

@@ -1,17 +1,13 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { pool } from '../db/pool';
 import { joinTournamentRoom, leaveTournamentRoom } from './broadcaster';
+import { PUBLIC_RATE_LIMIT } from '../middleware/rateLimits';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function parseUUID(v: string): string | null {
   return UUID_RE.test(v) ? v : null;
 }
-
-const PUBLIC_RATE_LIMIT = {
-  max: Number(process.env.PUBLIC_RATE_LIMIT_MAX ?? 100),
-  timeWindow: Number(process.env.PUBLIC_RATE_LIMIT_WINDOW_MS ?? 60_000),
-};
 
 // Detects dead connections (e.g. a dropped network path never sends a close
 // frame) so they don't sit in a room's socket set forever.

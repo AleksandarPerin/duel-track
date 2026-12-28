@@ -182,8 +182,8 @@ export function RoundPage() {
 
   function handleSubmitted(pairingId: string, result?: Result) {
     setEnteredPairingIds((prev) => new Set(prev).add(pairingId));
-    // From the reply, not a re-read: every device at a venue can share one
-    // IP address, and with it the pairings rate limit.
+    // From the reply, not a re-read: someone entering a whole round's results
+    // would use up their pairings rate limit.
     if (result) {
       generation.current++; // a check already under way predates this result
       showResult(pairingId, result);
@@ -201,7 +201,7 @@ export function RoundPage() {
   useEffect(() => {
     if (unscored === 0) return;
     const first = window.setTimeout(() => void checkForResults(), 1_000);
-    // Until one succeeds; slowly, as a venue can share one rate limit.
+    // Until one succeeds; slowly, to stay well within the pairings rate limit.
     const retry = window.setInterval(() => void checkForResults(), 15_000);
     return () => {
       window.clearTimeout(first);

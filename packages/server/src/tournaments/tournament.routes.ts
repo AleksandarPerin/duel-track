@@ -24,16 +24,17 @@ import {
 import { importPlayersFromCsv } from './player.csvImport.service';
 import { updateTournament } from './tournament.update.service';
 import { dropPlayer } from './player.drop.service';
+import { perUser } from '../middleware/rateLimits';
 
-const TOURNAMENT_RATE_LIMIT = {
+const TOURNAMENT_RATE_LIMIT = perUser({
   max: Number(process.env.TOURNAMENT_RATE_LIMIT_MAX ?? 60),
   timeWindow: Number(process.env.TOURNAMENT_RATE_LIMIT_WINDOW_MS ?? 60_000),
-};
+});
 
-const IMPORT_RATE_LIMIT = {
+const IMPORT_RATE_LIMIT = perUser({
   max: Number(process.env.IMPORT_RATE_LIMIT_MAX ?? 5),
   timeWindow: Number(process.env.IMPORT_RATE_LIMIT_WINDOW_MS ?? 60_000),
-};
+});
 
 function parseId(value: string): string | null {
   const result = UUIDParamSchema.safeParse(value);
