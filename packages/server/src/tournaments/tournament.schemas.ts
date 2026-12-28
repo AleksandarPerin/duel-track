@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isStorable, nameField } from '../validation';
 
 const TOURNAMENT_FORMATS = [
   'standard', 'pioneer', 'modern', 'legacy', 'vintage', 'draft', 'sealed',
@@ -10,20 +11,20 @@ const TotalRounds = z.number().int().min(3).max(10);
 const TopCut = z.union([z.literal(0), z.literal(2), z.literal(4), z.literal(8)]);
 
 export const CreateTournamentSchema = z.object({
-  name: z.string().trim().min(1).max(200),
+  name: nameField(200),
   format: z.enum(TOURNAMENT_FORMATS),
   rel_level: z.enum(REL_LEVELS).default('regular'),
   // "" (or whitespace) means "no venue" — stored as NULL, never as "", so the
   // UI's truthiness checks and updateTournament's change detection agree.
-  venue: z.string().trim().max(200).transform((v) => (v === '' ? undefined : v)).optional(),
+  venue: z.string().trim().max(200).refine(isStorable).transform((v) => (v === '' ? undefined : v)).optional(),
   scheduled_at: z.string().datetime({ offset: true }).optional(),
   total_rounds: TotalRounds,
   top_cut: TopCut.default(8),
 }).strict();
 
 export const UpdateTournamentSchema = z.object({
-  name: z.string().trim().min(1).max(200).optional(),
-  venue: z.string().trim().max(200).transform((v) => (v === '' ? null : v)).optional().nullable(),
+  name: nameField(200).optional(),
+  venue: z.string().trim().max(200).refine(isStorable).transform((v) => (v === '' ? null : v)).optional().nullable(),
   scheduled_at: z.string().datetime({ offset: true }).optional().nullable(),
   // Only before the start (EDITABLE_STATUSES): the TO adjusts them once the
   // real player count is known (PRD TRN-02, TRN-10).
@@ -41,7 +42,7 @@ export const AddPlayerSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('guest'),
-    guest_name: z.string().trim().min(1).max(100).transform((s) => s.normalize('NFC')),
+    guest_name: nameField(100).transform((s) => s.normalize('NFC')),
     guest_email: z.string().email().max(255).toLowerCase().optional(),
   }),
 ]);
@@ -51,7 +52,7 @@ export const ReorderSeedsSchema = z.object({
     .array(
       z.object({
         player_id: z.string().uuid(),
-        sort_seed: z.number().int().min(1),
+        sort_seed: z.number().int().min(1).max(2_147_483_647), // Postgres INT
       }),
     )
     .min(1)

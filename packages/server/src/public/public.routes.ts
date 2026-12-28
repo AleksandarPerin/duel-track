@@ -8,9 +8,10 @@ import { SubmitRegistrationSchema } from '../registrations/registration.schemas'
 import { getPublicTournamentInfo, submitRegistration } from '../registrations/registration.service';
 import { buildPairingsPdf, type PairingRow } from './pairings-pdf';
 import { AUTH_IP_RATE_LIMIT, PUBLIC_RATE_LIMIT } from '../middleware/rateLimits';
+import { parseRoundNumber } from '../validation';
+import { getChampion } from '../pairing/champion';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ROUND_RE = /^\d+$/;
 const TOKEN_RE = /^[0-9a-f]{64}$/i;
 
 function parseUUID(v: string): string | null {
@@ -33,12 +34,6 @@ function handleRegistrationError(err: unknown, reply: FastifyReply) {
     IDEMPOTENCY_KEY_REUSED: 409,
   };
   return reply.code(map[err.code] ?? 500).send({ error: err.code, message: err.message });
-}
-
-function parseRoundNumber(v: string): number | null {
-  if (!ROUND_RE.test(v)) return null;
-  const n = parseInt(v, 10);
-  return n >= 1 ? n : null;
 }
 
 // Rendering a PDF costs far more than a read, and the app never asks for one by itself.
@@ -268,6 +263,7 @@ async function fetchTournamentExport(id: string) {
 
   return {
     tournament,
+    champion: await getChampion(id),
     rounds: rounds.map((round) => ({
       round_number: round.round_number,
       phase: round.phase,

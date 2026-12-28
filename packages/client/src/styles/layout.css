@@ -112,3 +112,25 @@
 [role='status']:empty {
   padding: 0;
 }
+
+/* The winner of a finished top cut. */
+.champion {
+  font-size: 1.25rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* Names are typed by people: a long one without spaces must wrap. */
+body {
+  overflow-wrap: break-word;
+}
+
+/* In flex rows it must also be able to shrink. */
+h1,
+.assignment-card__name,
+.registration-row__name,
+.registration-row__email,
+.correct-result {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

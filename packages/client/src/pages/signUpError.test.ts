@@ -53,9 +53,9 @@ describe('signUpErrorMessage', () => {
     );
   });
 
-  it('shows the code for anything else', () => {
+  it('falls back to a general message', () => {
     expect(signUpErrorMessage(new ApiError(500, 'INTERNAL_ERROR'))).toBe(
-      'Sign-up failed (INTERNAL_ERROR). Please try again.',
+      'Sign-up failed. Please try again.',
     );
   });
 });

@@ -4,13 +4,12 @@ import type { Result, ResultInput, Standing, TournamentPlayerView } from '@duelt
 import { getPairings, PairingsResponse } from '../api/pairings';
 import { useConflicts } from './useConflicts';
 import { type CacheFallback, cacheBannerText, loadPlayersWithFallback, loadStandingsWithFallback } from './roundData';
-import { ApiError } from '../api/client';
+import { isUnreachable, loadErrorMessage } from '../api/errorMessages';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { getQueuedStatusForTournament, QUEUE_UPDATED_EVENT, QueuedStatusEntry } from '../offline/syncQueue';
 import { AppHeader } from '../components/AppHeader';
-import { formatPercent } from '../format';
 import { RoundTimer } from '../components/RoundTimer';
-import { PublishStandings } from '../components/PublishStandings';
+import { RoundStandings } from '../components/RoundStandings';
 import { renderResultCell } from '../components/ResultEntry';
 import { AdvanceRound } from '../components/AdvanceRound';
 import { TournamentNav } from '../components/TournamentNav';
@@ -48,7 +47,7 @@ export function RoundPage() {
   const [standings, setStandings] = useState<Standing[]>([]);
   const [standingsFromCache, setStandingsFromCache] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{ message: string; retry: boolean } | null>(null);
   const [enteredPairingIds, setEnteredPairingIds] = useState<Set<string>>(new Set());
   const [cacheBanner, setCacheBanner] = useState<string | null>(null);
   const [queuedStatus, setQueuedStatus] = useState<Map<string, QueuedStatusEntry>>(new Map());
@@ -128,7 +127,7 @@ export function RoundPage() {
       })
       .catch((err) => {
         if (cancelled) return;
-        setLoadError(err instanceof ApiError ? err.code : 'Failed to load round data.');
+        setLoadError({ message: loadErrorMessage(err, 'This round'), retry: isUnreachable(err) });
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -138,6 +137,23 @@ export function RoundPage() {
       cancelled = true;
     };
   }, [tournamentId, roundNum, reloadKey]);
+
+  // Opened without a connection: load once it is back, or every 15 seconds
+  // when the phone believes it never lost it.
+  const retryLoad = !!loadError?.retry && isOnline;
+  useEffect(() => {
+    if (!retryLoad) return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') setReloadKey((k) => k + 1);
+    }, 15_000);
+    return () => window.clearInterval(id);
+  }, [retryLoad]);
+  // Coming back online: right away.
+  const wasOnline = useRef(isOnline);
+  useEffect(() => {
+    if (isOnline && !wasOnline.current && loadError?.retry) setReloadKey((k) => k + 1);
+    wasOnline.current = isOnline;
+  }, [isOnline, loadError]);
 
   const nameFor = useMemo(
     () => (playerId: string | undefined) => (playerId ? playersById.get(playerId) ?? playerId : ''),
@@ -310,7 +326,7 @@ export function RoundPage() {
       <>
         <AppHeader />
         <main className="page" role="alert">
-          {loadError}
+          {loadError.message}
         </main>
       </>
     );
@@ -344,6 +360,7 @@ export function RoundPage() {
         />
         {!isOnline && <p role="status">Offline — results will be queued and sent once you're back online.</p>}
         {cacheBanner && <p role="status">{cacheBanner}</p>}
+        {pairingsData.champion && <p className="champion">Champion: {pairingsData.champion}</p>}
         {completedNote?.round === roundNum ? (
           <p ref={noteRef} role="status" tabIndex={-1}>
             Tournament complete.{' '}
@@ -426,61 +443,23 @@ export function RoundPage() {
           </div>
         </section>
 
-        <section>
-          <h2>Standings</h2>
-          {standings.length === 0 && (
-            <p>
-              {pairingsData.round.phase === 'elimination'
-                ? 'Elimination rounds have no standings — the bracket decides who advances.'
-                : 'Standings not yet available for this round.'}
-            </p>
-          )}
-          {standings.length > 0 && !standingsFromCache && (
-            <PublishStandings
-              tournamentId={tournamentId}
-              roundNumber={roundNum}
-              isPublished={standings[0].is_published}
-              isOnline={isOnline}
-              // Matched on the rows' own round_number: a publish that resolves
-              // after the URL moved to another round must not mark that round.
-              onPublished={(publishedRound) =>
-                setStandings((prev) =>
-                  prev.map((s) => (s.round_number === publishedRound ? { ...s, is_published: true } : s)),
-                )
-              }
-            />
-          )}
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Rank</th>
-                  <th>Player</th>
-                  <th>Points</th>
-                  <th>W-L-D</th>
-                  <th>OMW%</th>
-                  <th>GW%</th>
-                  <th>OGW%</th>
-                </tr>
-              </thead>
-              <tbody>
-                {standings.map((s) => (
-                  <tr key={s.id}>
-                    <td>{s.rank ?? '—'}</td>
-                    <td>{nameFor(s.player_id)}</td>
-                    <td>{s.match_points}</td>
-                    <td>
-                      {s.match_wins}-{s.match_losses}-{s.match_draws}
-                    </td>
-                    <td>{formatPercent(s.omw_percent)}</td>
-                    <td>{formatPercent(s.gw_percent)}</td>
-                    <td>{formatPercent(s.ogw_percent)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <RoundStandings
+          tournamentId={tournamentId}
+          roundNumber={roundNum}
+          phase={pairingsData.round.phase}
+          standings={standings}
+          fromCache={standingsFromCache}
+          isOrganizer={pairingsData.viewer_is_organizer}
+          isOnline={isOnline}
+          nameFor={nameFor}
+          // Matched on the rows' own round_number: a publish that resolves
+          // after the URL moved to another round must not mark that round.
+          onPublished={(publishedRound) =>
+            setStandings((prev) =>
+              prev.map((s) => (s.round_number === publishedRound ? { ...s, is_published: true } : s)),
+            )
+          }
+        />
       </main>
     </>
   );

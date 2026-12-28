@@ -1,4 +1,5 @@
 import { ApiError } from '../api/client';
+import { commonErrorMessage } from '../api/errorMessages';
 
 // The player's unfinished match in the active round, if any: the drop must
 // then say whether they had won a game in it (MTR 2.5: 2-1, else 2-0).
@@ -67,5 +68,5 @@ export function dropErrorMessage(err: unknown): string {
     case 'FORBIDDEN':
       return 'Only the tournament organizer can drop players.';
   }
-  return `Could not drop the player (${err.code}). Please try again.`;
+  return commonErrorMessage(err, 'Could not drop the player. Please try again.');
 }

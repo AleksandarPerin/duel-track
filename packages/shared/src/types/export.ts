@@ -54,6 +54,8 @@ export interface TournamentExportRound {
 }
 
 export interface TournamentExport {
+  // Who won the top cut; null until it is over, and for Swiss-only events.
+  champion: string | null;
   tournament: {
     id: string;
     name: string;

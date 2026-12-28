@@ -4,10 +4,11 @@ import type { TournamentRegistrationView } from '@dueltrack/shared';
 import { getTournament } from '../api/tournaments';
 import { decideRegistration, getRegistrationLink, listRegistrations } from '../api/registrations';
 import { ApiError } from '../api/client';
+import { commonErrorMessage, loadErrorMessage } from '../api/errorMessages';
 import { AppHeader } from '../components/AppHeader';
 
-export function decisionErrorMessage(code: string): string {
-  switch (code) {
+export function decisionErrorMessage(err: unknown): string {
+  switch (err instanceof ApiError ? err.code : null) {
     case 'REGISTRATION_ALREADY_DECIDED':
       return 'This registration was already decided — refresh to see its current status.';
     case 'TOURNAMENT_NOT_EDITABLE':
@@ -17,7 +18,7 @@ export function decisionErrorMessage(code: string): string {
     case 'PLAYER_IS_JUDGE':
       return 'This person is a judge for this tournament — remove them as a judge first, or reject the registration.';
     default:
-      return `Failed to decide (${code}).`;
+      return commonErrorMessage(err);
   }
 }
 
@@ -45,7 +46,7 @@ function RegistrationRow({
     try {
       await onDecide(registration.id, decision);
     } catch (err) {
-      setError(err instanceof ApiError ? decisionErrorMessage(err.code) : 'Failed to decide.');
+      setError(decisionErrorMessage(err));
     } finally {
       setDeciding(null);
     }
@@ -108,7 +109,7 @@ export function TournamentRegistrationsPage() {
       })
       .catch((err) => {
         if (tournamentIdRef.current !== requestedFor) return;
-        setError(err instanceof ApiError ? err.code : 'Failed to load registrations.');
+        setError(loadErrorMessage(err, 'This tournament'));
       });
   }, [tournamentId]);
 
@@ -129,7 +130,7 @@ export function TournamentRegistrationsPage() {
         if (!cancelled) setLink(`${window.location.origin}${path}`);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof ApiError ? err.code : 'Failed to load the signup link.');
+        if (!cancelled) setError(loadErrorMessage(err, 'This tournament'));
       });
 
     refresh();

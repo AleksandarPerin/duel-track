@@ -18,7 +18,7 @@ describe('playersErrorMessage', () => {
     [new ApiError(404, 'TOURNAMENT_NOT_FOUND'), 'This tournament no longer exists.'],
     [new ApiError(429, 'RATE_LIMITED'), 'Too many changes at once. Wait a minute, then try again.'],
     [new TypeError('Failed to fetch'), 'Could not reach DuelTrack. Check your connection and try again.'],
-    [new ApiError(500, 'INTERNAL_ERROR'), 'Something went wrong (INTERNAL_ERROR). Please try again.'],
+    [new ApiError(500, 'INTERNAL_ERROR'), 'Something went wrong. Please try again.'],
   ])('%#: explains the error', (err, message) => {
     expect(playersErrorMessage(err)).toBe(message);
   });

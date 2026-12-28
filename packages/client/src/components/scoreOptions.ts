@@ -16,8 +16,9 @@ export interface ScoreOption {
   input: ResultInput;
 }
 
-export function buildScoreOptions(player1Name: string, player2Name: string): ScoreOption[] {
-  return [
+// A top-cut match needs a winner, so `phase` 'elimination' leaves only wins.
+export function buildScoreOptions(player1Name: string, player2Name: string, phase?: string): ScoreOption[] {
+  const options: ScoreOption[] = [
     { key: 'p1-2-0', label: `${player1Name} wins 2–0`, input: { outcome: 'player1_win', player1_game_wins: 2, player2_game_wins: 0, games_drawn: 0 } },
     { key: 'p1-2-1', label: `${player1Name} wins 2–1`, input: { outcome: 'player1_win', player1_game_wins: 2, player2_game_wins: 1, games_drawn: 0 } },
     { key: 'p2-2-0', label: `${player2Name} wins 2–0`, input: { outcome: 'player2_win', player1_game_wins: 0, player2_game_wins: 2, games_drawn: 0 } },
@@ -26,6 +27,7 @@ export function buildScoreOptions(player1Name: string, player2Name: string): Sco
     { key: 'intentional_draw', label: 'Intentional draw', input: { outcome: 'intentional_draw', player1_game_wins: 0, player2_game_wins: 0, games_drawn: 0 } },
     { key: 'double_loss', label: 'Double loss', input: { outcome: 'double_loss', player1_game_wins: 0, player2_game_wins: 0, games_drawn: 0 } },
   ];
+  return phase === 'elimination' ? options.filter((o) => o.input.outcome.endsWith('_win')) : options;
 }
 
 export function sameScore(a: ResultInput, b: ResultInput): boolean {

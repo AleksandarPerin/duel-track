@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { LeftBehindNotice } from '../components/AppHeader';
-import { ApiError } from '../api/client';
+import { signInErrorMessage } from '../api/errorMessages';
 import { signIn } from '../api/signIn';
 import { useAuth } from '../hooks/useAuth';
 import { isSafeRedirect, redirectQuery } from '../safeRedirect';
@@ -35,7 +35,7 @@ export function LoginPage() {
       const redirect = searchParams.get('redirect');
       navigate(isSafeRedirect(redirect) ? redirect : '/dashboard', { replace: true });
     } catch (err) {
-      setError(err instanceof ApiError ? err.code : 'LOGIN_FAILED');
+      setError(signInErrorMessage(err));
     } finally {
       setSubmitting(false);
     }

@@ -6,17 +6,12 @@ import { getRoundStandings } from '../standings/standings.service';
 import { getRoundPairings } from '../pairing/pairing.service';
 import { listRoundResults } from '../results/result.service';
 import type { Tournament } from '@dueltrack/shared';
+import { parseRoundNumber } from '../validation';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ROUND_RE = /^\d+$/;
 
 function parseUUID(v: string): string | null {
   return UUID_RE.test(v) ? v : null;
-}
-function parseRoundNumber(v: string): number | null {
-  if (!ROUND_RE.test(v)) return null;
-  const n = parseInt(v, 10);
-  return n >= 1 ? n : null;
 }
 
 // Each caller is a known, revocable token, but still capped. IP-keyed (the @fastify/rate-limit default): keying by

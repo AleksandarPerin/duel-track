@@ -1,5 +1,6 @@
 import { MAX_PLAYERS, recommendedRounds } from '@dueltrack/shared';
 import { ApiError } from '../api/client';
+import { commonErrorMessage } from '../api/errorMessages';
 
 // Limits mirror the server's CreateTournamentSchema (tournament.schemas.ts).
 export const NAME_MAX = 200;
@@ -79,5 +80,5 @@ export function createTournamentErrorMessage(err: unknown): string {
     const messages = FIELD_MESSAGES.filter(([field]) => fieldErrors[field]?.length).map(([, message]) => message);
     if (messages.length) return messages.join(' ');
   }
-  return `Could not create the tournament (${err.code}). Please try again.`;
+  return commonErrorMessage(err, 'Could not create the tournament. Please try again.');
 }

@@ -117,9 +117,9 @@ describe('createTournamentErrorMessage', () => {
     );
   });
 
-  it('falls back to the error code', () => {
+  it('falls back to a general message', () => {
     expect(createTournamentErrorMessage(new ApiError(500, 'INTERNAL_ERROR'))).toBe(
-      'Could not create the tournament (INTERNAL_ERROR). Please try again.',
+      'Could not create the tournament. Please try again.',
     );
   });
 });

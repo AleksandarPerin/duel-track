@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import type { PublicTournamentInfo } from '@dueltrack/shared';
 import { getPublicTournamentInfo, submitRegistration } from '../api/publicRegistration';
 import { ApiError } from '../api/client';
+import { commonErrorMessage } from '../api/errorMessages';
 import { getSessionUserId, getSessionUserName } from '../api/sessionUser';
 
 const TOKEN_RE = /^[0-9a-f]{64}$/i;
@@ -19,8 +20,8 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 function errorMessageFor(err: unknown): string {
-  if (err instanceof ApiError) return ERROR_MESSAGES[err.code] ?? `Registration failed (${err.code}).`;
-  return 'Registration failed. Please try again.';
+  if (err instanceof ApiError && err.code === 'VALIDATION_ERROR') return 'Check the name and email address, then try again.';
+  return (err instanceof ApiError && ERROR_MESSAGES[err.code]) || commonErrorMessage(err);
 }
 
 export function RegisterPage() {
