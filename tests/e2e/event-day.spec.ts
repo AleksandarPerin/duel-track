@@ -113,10 +113,11 @@ test('entering a different score than one already recorded shows both, instead o
   const h = await headers(request);
   const enterElsewhere = (p: { id: string }) =>
     request.post(`/api/tournaments/${t.id}/pairings/${p.id}/result`, { headers: h, data: P1_WINS });
-  await enterElsewhere(pairings[0]!);
-
   const conflicting = pairingRow(page, pairings[0]!.table_number);
   const select = conflicting.getByRole('combobox');
+  await expect(select).toBeVisible(); // loaded before the other score exists
+  await enterElsewhere(pairings[0]!);
+
   const [recorded, , mine] = await select.getByRole('option').allTextContents();
   await select.selectOption({ index: 2 }); // player 2 wins 2–0
   await conflicting.getByRole('button', { name: 'Submit result' }).click();
@@ -142,6 +143,7 @@ test('every table’s players, score and Submit fit on a 375px screen without sc
   await page.goto(`/t/${t.id}/r/1`);
   for (const { table_number } of await round1(request, t.id)) {
     const row = pairingRow(page, table_number);
+    await expect(row.getByRole('cell')).toHaveCount(4); // all() doesn't wait
     const parts = [...await row.getByRole('cell').all(), row.getByRole('combobox'), row.getByRole('button', { name: 'Submit result' })];
     for (const part of parts) {
       const box = (await part.boundingBox())!;
