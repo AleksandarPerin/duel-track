@@ -395,3 +395,22 @@ describe('computeStandings — tiebreaker order', () => {
     expect(row('d').rank).toBe(7);
   });
 });
+
+// MTR Appendix C, "Game Points": 3 points per game won, 1 per game drawn; its
+// example of a 2-0-1 match gives the winner 7 game points and the loser 1.
+describe('matches that time cut short', () => {
+  it('count only the games that were played', () => {
+    const match = (p1: string, p2: string, p1Wins: number, drawn: number): MatchRecord => ({
+      round_number: 1, player1_id: p1, player2_id: p2, is_bye: false, outcome: 'player1_win',
+      player1_game_wins: p1Wins, player2_game_wins: 0, games_drawn: drawn,
+    });
+    const standings = computeStandings(['a', 'b', 'c', 'd', 'e', 'f'], [
+      match('a', 'b', 2, 1), match('c', 'd', 1, 0), match('e', 'f', 1, 1),
+    ], 1);
+    const gw = (id: string) => standings.find((s) => s.player_id === id)!.gw_percent;
+    expect(gw('a')).toBeCloseTo(7 / 9, 3);
+    expect(gw('c')).toBeCloseTo(1, 3);
+    expect(gw('e')).toBeCloseTo(4 / 6, 3);
+    expect(standings.filter((s) => s.match_points === 3).map((s) => s.player_id).sort()).toEqual(['a', 'c', 'e']);
+  });
+});

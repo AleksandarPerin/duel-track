@@ -5,6 +5,7 @@ import { submitResult } from '../api/results';
 import { ApiError, redirectToLogin } from '../api/client';
 import { RESULT_ALREADY_RECORDED_MESSAGE, resultErrorMessage } from '../api/resultErrors';
 import { CorrectResult } from './CorrectResult';
+import { ScoreSelectOptions } from './ScoreSelectOptions';
 import { buildScoreOptions, conflictMessage } from './scoreOptions';
 import {
   discardQueuedForPairing,
@@ -113,11 +114,7 @@ function ResultForm({
         value={scoreKey}
         onChange={(e) => setScoreKey(e.target.value)}
       >
-        {scoreOptions.map((o) => (
-          <option key={o.key} value={o.key}>
-            {o.label}
-          </option>
-        ))}
+        <ScoreSelectOptions options={scoreOptions} />
       </select>
       <button type="submit" disabled={submitting}>
         {submitting ? 'Submitting…' : 'Submit result'}

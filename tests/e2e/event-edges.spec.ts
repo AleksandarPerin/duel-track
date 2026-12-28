@@ -70,7 +70,8 @@ test('the final offers only wins, and then the champion is named to the TO and t
   await signIn(page, organizer);
   await page.goto(`/t/${t.id}/r/4`);
   const options = page.getByRole('combobox').getByRole('option');
-  await expect(options).toHaveText([/wins 2–0/, /wins 2–1/, /wins 2–0/, /wins 2–1/]);
+  await expect(options.first()).toHaveText(/ wins 2–0$/);
+  for (const label of await options.allTextContents()) expect(label).toMatch(/ wins \d–\d/);
   const champion = (await options.first().textContent())!.replace(' wins 2–0', '');
   await playRound(request, t.id, 4);
 

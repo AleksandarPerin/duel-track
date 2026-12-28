@@ -6,7 +6,7 @@ import { AppError } from '../errors/AppError';
 import { writeAuditLog } from '../audit/audit.service';
 import { enterResult } from './result.service';
 import { correctResult } from './result.correction.service';
-import type { ResultInput } from '@dueltrack/shared';
+import { isPossibleScore, type ResultInput } from '@dueltrack/shared';
 import { perUser } from '../middleware/rateLimits';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -46,18 +46,7 @@ const resultFields = {
 };
 
 function checkScore(d: ResultInput, ctx: z.RefinementCtx): void {
-  const { outcome: o, player1_game_wins: p1, player2_game_wins: p2, games_drawn: gd } = d;
-  const valid =
-    (o === 'intentional_draw' || o === 'double_loss')
-      ? p1 === 0 && p2 === 0 && gd === 0
-    : o === 'player1_win'
-      ? p1 === 2 && (p2 === 0 || p2 === 1) && gd === 0
-    : o === 'player2_win'
-      ? p2 === 2 && (p1 === 0 || p1 === 1) && gd === 0
-    : o === 'draw'
-      ? p1 === 1 && p2 === 1 && gd === 1
-    : false;
-  if (!valid) {
+  if (!isPossibleScore(d)) {
     ctx.addIssue({ code: 'custom', message: 'Game counts are inconsistent with outcome' });
   }
 }

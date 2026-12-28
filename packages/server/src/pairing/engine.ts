@@ -1,17 +1,15 @@
 import blossom from 'edmonds-blossom';
 import type { PlayerRecord, PriorMatch, PairingResult, Match } from './types';
 
-const BASE_WEIGHT = 10_000;
-const REMATCH_PENALTY = 5_000;
-const BRACKET_CROSS_PENALTY = 30;
+const JITTER_STEPS = 1_000;
 
-// Deterministic float in [0, 1) derived from two sort_seed values (PRD §6.2).
-// Must stay below 1 so it never overrides BRACKET_CROSS_PENALTY (≥1) or REMATCH_PENALTY.
+// Deterministic whole number in [0, JITTER_STEPS) derived from two sort_seed
+// values (PRD §6.2): decides between pairings that are otherwise as good.
 function jitter(s1: number, s2: number): number {
   let h = (s1 ^ s2) >>> 0;
   h = (Math.imul(h ^ (h >>> 16), 0x45d9f3b)) >>> 0;
   h = (Math.imul(h ^ (h >>> 16), 0x45d9f3b)) >>> 0;
-  return ((h ^ (h >>> 16)) >>> 0) / 0x100000000;
+  return ((h ^ (h >>> 16)) >>> 0) % JITTER_STEPS;
 }
 
 function pairKey(a: string, b: string): string {
@@ -57,10 +55,19 @@ export function generatePairings(
   const uniquePoints = [...new Set(pool.map((p) => p.match_points))].sort((a, b) => b - a);
   const bracketOf = new Map<number, number>(uniquePoints.map((pts, idx) => [pts, idx]));
 
-  // Build weighted edge list: higher weight → better pairing.
-  // Minimum possible weight = BASE − REMATCH − BRACKET_CROSS × max_brackets + jitter_min
-  // = 10000 − 5000 − 30×10 + 0 = 4700 > 0, so blossom always returns a perfect matching.
-  // jitter ∈ [0, 1) is intentionally < BRACKET_CROSS_PENALTY so it never overrides bracket logic.
+  // Build weighted edge list: higher weight → better pairing. In this order:
+  // 1. as few rematches as possible;
+  // 2. opponents from the same or the next group. The distance counts squared,
+  //    so two players one group apart are better than one two groups apart;
+  // 3. jitter.
+  // Each penalty is larger than everything below it can add up to over all
+  // matches. Weights are whole numbers (exact) and above 0, so blossom always
+  // pairs everyone.
+  const maxDistance = uniquePoints.length - 1;
+  const crossPenalty = (JITTER_STEPS * n) / 2;
+  const maxCross = crossPenalty * maxDistance ** 2;
+  const rematchPenalty = (maxCross * n) / 2 + crossPenalty;
+  const baseWeight = rematchPenalty + maxCross + 1;
   const edges: Array<[number, number, number]> = [];
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
@@ -69,9 +76,9 @@ export function generatePairings(
       const dist = Math.abs(bracketOf.get(pi.match_points)! - bracketOf.get(pj.match_points)!);
       const rematch = rematches.has(pairKey(pi.id, pj.id));
       const weight =
-        BASE_WEIGHT
-        - (rematch ? REMATCH_PENALTY : 0)
-        - BRACKET_CROSS_PENALTY * dist
+        baseWeight
+        - (rematch ? rematchPenalty : 0)
+        - crossPenalty * dist ** 2
         + jitter(pi.sort_seed, pj.sort_seed);
       edges.push([i, j, weight]);
     }
