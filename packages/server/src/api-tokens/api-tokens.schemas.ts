@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { nameField } from '../validation';
 
 export const CreateApiTokenSchema = z.object({
-  label: z.string().trim().min(1).max(100),
+  label: nameField(100),
 });
 export type CreateApiTokenInput = z.infer<typeof CreateApiTokenSchema>;

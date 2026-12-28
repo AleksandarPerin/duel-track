@@ -1,4 +1,5 @@
 import { ApiError } from '../api/client';
+import { commonErrorMessage } from '../api/errorMessages';
 import { ROUNDS_MAX, ROUNDS_MIN, roundPlan, type TopCut } from './createTournament';
 
 // "5 Swiss rounds, then a Top 8" / "3 Swiss rounds, no top cut".
@@ -55,5 +56,5 @@ export function roundsErrorMessage(err: unknown): string {
     case 'TOURNAMENT_NOT_FOUND':
       return 'This tournament no longer exists.';
   }
-  return `Could not save the rounds (${err.code}). Please try again.`;
+  return commonErrorMessage(err, 'Could not save the rounds. Please try again.');
 }

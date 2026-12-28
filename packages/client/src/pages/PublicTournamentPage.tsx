@@ -3,6 +3,7 @@ import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import type { TournamentExport, TournamentExportRound } from '@dueltrack/shared';
 import { getTournamentExport } from '../api/publicTournament';
 import { ApiError } from '../api/client';
+import { commonErrorMessage } from '../api/errorMessages';
 import { RoundTimer } from '../components/RoundTimer';
 import { formatPercent } from '../format';
 
@@ -78,7 +79,7 @@ export function PublicTournamentPage() {
         setError(
           err instanceof ApiError && err.status === 404
             ? "This tournament doesn't exist, or hasn't started yet."
-            : 'Failed to load the tournament.',
+            : commonErrorMessage(err, 'Something went wrong while loading. Reload the page to try again.'),
         );
       });
     return () => {
@@ -195,6 +196,8 @@ export function PublicTournamentPage() {
         {data.tournament.venue ? ` · ${data.tournament.venue}` : ''}
       </p>
 
+      {data.champion && <p className="champion">Champion: {data.champion}</p>}
+
       {data.rounds.length === 0 && <p>This tournament hasn't started its first round yet.</p>}
 
       {data.rounds.length > 0 && (
@@ -255,7 +258,13 @@ export function PublicTournamentPage() {
 
               <section>
                 <h2>Standings</h2>
-                {round.standings.length === 0 && <p>Standings haven't been published for this round yet.</p>}
+                {round.standings.length === 0 && (
+                  <p>
+                    {round.phase === 'elimination'
+                      ? 'Elimination rounds have no standings — the bracket decides who advances.'
+                      : "Standings haven't been published for this round yet."}
+                  </p>
+                )}
                 {round.standings.length > 0 && (
                   <div className="table-scroll">
                     <table>

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { nameField } from '../validation';
 
 const COMMON_WEAK_PASSWORDS = new Set([
   'password', 'password1', '12345678', '123456789', 'qwerty123',
@@ -8,11 +9,7 @@ const COMMON_WEAK_PASSWORDS = new Set([
 
 export const RegisterSchema = z.object({
   email: z.string().email().max(255).toLowerCase(),
-  display_name: z
-    .string()
-    .trim()
-    .min(1)
-    .max(100)
+  display_name: nameField(100)
     .transform((s) => s.normalize('NFC')),
   password: z
     .string()

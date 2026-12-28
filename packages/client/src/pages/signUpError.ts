@@ -1,4 +1,5 @@
 import { ApiError } from '../api/client';
+import { commonErrorMessage } from '../api/errorMessages';
 
 // Field rules mirror the server's RegisterSchema (auth.schemas.ts), so the
 // browser catches the obvious cases before a round trip.
@@ -35,5 +36,5 @@ export function signUpErrorMessage(err: unknown): string {
     const messages = fieldMessages(err.details);
     if (messages.length) return messages.join(' ');
   }
-  return `Sign-up failed (${err.code}). Please try again.`;
+  return commonErrorMessage(err, 'Sign-up failed. Please try again.');
 }

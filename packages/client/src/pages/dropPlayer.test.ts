@@ -78,7 +78,7 @@ describe('dropErrorMessage', () => {
     expect(dropErrorMessage(new ApiError(403, 'FORBIDDEN'))).toBe('Only the tournament organizer can drop players.');
     expect(dropErrorMessage(new ApiError(404, 'PLAYER_NOT_FOUND'))).toBe('That player is no longer in the tournament. The list has been refreshed.');
     expect(dropErrorMessage(new ApiError(429, 'RATE_LIMITED'))).toBe('Too many changes at once. Wait a minute, then try again.');
-    expect(dropErrorMessage(new ApiError(500, 'BOOM'))).toBe('Could not drop the player (BOOM). Please try again.');
+    expect(dropErrorMessage(new ApiError(500, 'BOOM'))).toBe('Could not drop the player. Please try again.');
     expect(dropErrorMessage(new TypeError('Failed to fetch'))).toBe('Could not reach DuelTrack. Check your connection and try again.');
   });
 });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { nameField } from '../validation';
 
 // Body for POST /api/public/register/:token. An authenticated caller
 // registering themselves sends no guest_name (their identity comes from the
@@ -9,11 +10,7 @@ import { z } from 'zod';
 // guest_name itself rather than via a discriminated union, since the schema
 // alone can't see request.user.
 export const SubmitRegistrationSchema = z.object({
-  guest_name: z
-    .string()
-    .trim()
-    .min(1)
-    .max(100)
+  guest_name: nameField(100)
     .transform((s) => s.normalize('NFC'))
     .optional(),
   guest_email: z.string().email().max(255).toLowerCase().optional(),

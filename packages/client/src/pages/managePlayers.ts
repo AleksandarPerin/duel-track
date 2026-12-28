@@ -1,5 +1,6 @@
 import { MIN_PLAYERS } from '@dueltrack/shared';
 import { ApiError } from '../api/client';
+import { commonErrorMessage } from '../api/errorMessages';
 
 // Mirrors the server's AddPlayerSchema guest_name limit.
 export const PLAYER_NAME_MAX = 100;
@@ -42,7 +43,7 @@ export function playersErrorMessage(err: unknown): string {
     case 'TOURNAMENT_NOT_FOUND':
       return 'This tournament no longer exists.';
   }
-  return `Something went wrong (${err.code}). Please try again.`;
+  return commonErrorMessage(err, 'Something went wrong. Please try again.');
 }
 
 // Who may change the list, and what to say when they can't. A device with no

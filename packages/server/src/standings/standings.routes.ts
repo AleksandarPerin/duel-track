@@ -6,6 +6,7 @@ import { pool } from '../db/pool';
 import { getRoundStandings, publishRoundStandings } from './standings.service';
 import { publishTournamentEvent } from '../ws/broadcaster';
 import { perUser } from '../middleware/rateLimits';
+import { parseRoundNumber } from '../validation';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -52,7 +53,7 @@ const STANDINGS_RATE_LIMIT = perUser({
 });
 
 const standingsRoutes: FastifyPluginAsync = async (fastify) => {
-  // Get standings for a specific round (organizer sees all; others only see published)
+  // Get standings for a specific round (organizer and judges see all; others only published)
   fastify.get<{ Params: { id: string; roundNumber: string } }>(
     '/:id/rounds/:roundNumber/standings',
     {
@@ -60,23 +61,26 @@ const standingsRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: authenticate,
       handler: async (request, reply) => {
         const id = parseUUID(request.params.id);
-        const rn = parseInt(request.params.roundNumber, 10);
-        if (!id || isNaN(rn) || rn < 1) {
+        const rn = parseRoundNumber(request.params.roundNumber);
+        if (!id || rn === null) {
           return reply.code(400).send({ error: 'INVALID_PARAMS' });
         }
         try {
-          const { rows: tRows } = await pool.query<{ organizer_id: string }>(
-            'SELECT organizer_id FROM tournaments WHERE id = $1', [id],
+          const { rows: tRows } = await pool.query<{ sees_unpublished: boolean }>(
+            `SELECT organizer_id = $2 OR EXISTS (
+               SELECT 1 FROM tournament_judges WHERE tournament_id = $1 AND user_id = $2
+             ) AS sees_unpublished
+             FROM tournaments WHERE id = $1`,
+            [id, request.user!.id],
           );
           if (!tRows[0]) return reply.code(404).send({ error: 'TOURNAMENT_NOT_FOUND' });
-          const isOrganizer = tRows[0].organizer_id === request.user!.id;
 
           const standings = await getRoundStandings(id, rn);
           if (standings.length === 0) {
             return reply.code(404).send({ error: 'STANDINGS_NOT_FOUND' });
           }
-          // Non-organizers can only see published standings (RES-05)
-          if (!isOrganizer && !standings[0]!.is_published) {
+          // Until published, only the organizer and judges see them (RES-05).
+          if (!tRows[0].sees_unpublished && !standings[0]!.is_published) {
             return reply.code(404).send({ error: 'STANDINGS_NOT_FOUND' });
           }
           return reply.send(standings);
@@ -95,8 +99,8 @@ const standingsRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, fastify.csrfProtection],
       handler: async (request, reply) => {
         const id = parseUUID(request.params.id);
-        const rn = parseInt(request.params.roundNumber, 10);
-        if (!id || isNaN(rn) || rn < 1) {
+        const rn = parseRoundNumber(request.params.roundNumber);
+        if (!id || rn === null) {
           return reply.code(400).send({ error: 'INVALID_PARAMS' });
         }
         const user = request.user!;

@@ -5,6 +5,8 @@ import type { TournamentAssignmentView } from '@dueltrack/shared';
 import { getMyAssignments } from '../api/profile';
 import { startTournament } from '../api/pairings';
 import { ApiError } from '../api/client';
+import { commonErrorMessage } from '../api/errorMessages';
+import { listRegistrations } from '../api/registrations';
 import { AppHeader } from '../components/AppHeader';
 
 const TOURNAMENT_STATUS_LABELS: Record<TournamentAssignmentView['tournament_status'], string> = {
@@ -22,8 +24,8 @@ const ROUND_STATUS_LABELS: Record<NonNullable<TournamentAssignmentView['current_
   completed: 'completed',
 };
 
-function startTournamentErrorMessage(code: string): string {
-  switch (code) {
+function startTournamentErrorMessage(err: unknown): string {
+  switch (err instanceof ApiError ? err.code : null) {
     case 'FORBIDDEN':
       return 'Only the tournament organizer can start it.';
     case 'TOURNAMENT_NOT_STARTABLE':
@@ -33,7 +35,7 @@ function startTournamentErrorMessage(code: string): string {
     case 'TOURNAMENT_NOT_FOUND':
       return 'This tournament no longer exists.';
     default:
-      return 'Failed to start the tournament. Please try again.';
+      return commonErrorMessage(err, 'Failed to start the tournament. Please try again.');
   }
 }
 
@@ -44,6 +46,9 @@ function AssignmentRow({ assignment }: { assignment: TournamentAssignmentView })
   const [confirming, setConfirming] = useState(false);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+  // Sign-ups that starting now would leave out; undefined while checking.
+  const [waiting, setWaiting] = useState<number | null | undefined>(null);
+  const latestCheck = useRef(0);
   const startButtonRef = useRef<HTMLButtonElement>(null);
   const confirmButtonRef = useRef<HTMLButtonElement>(null);
   const focusAfterToggle = useRef(false);
@@ -64,7 +69,24 @@ function AssignmentRow({ assignment }: { assignment: TournamentAssignmentView })
     (confirming ? confirmButtonRef : startButtonRef).current?.focus();
   }, [confirming]);
 
+  // Asked when the button is pressed, not when the page loaded: people sign up
+  // until the last minute. A failed or slow check doesn't hold up the start.
+  async function askToStart() {
+    toggleConfirm(true);
+    setWaiting(undefined);
+    const id = ++latestCheck.current;
+    const timeout = new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 5_000));
+    const check = listRegistrations(tournament_id).then(
+      (all) => all.filter((r) => r.status === 'pending').length,
+      () => null,
+    );
+    const result = await Promise.race([check, timeout]);
+    // Cancelled and reopened meanwhile: the newer check decides.
+    if (id === latestCheck.current) setWaiting(result);
+  }
+
   async function handleStart() {
+    if (waiting === undefined) return; // still checking
     setStarting(true);
     setStartError(null);
     try {
@@ -73,7 +95,7 @@ function AssignmentRow({ assignment }: { assignment: TournamentAssignmentView })
     } catch (err) {
       // Not reset in a finally: on success we navigate away, so staying
       // "Starting…" until unmount avoids a flash of re-enabled UI.
-      setStartError(err instanceof ApiError ? startTournamentErrorMessage(err.code) : 'Failed to start the tournament. Please try again.');
+      setStartError(startTournamentErrorMessage(err));
       setStarting(false);
     }
   }
@@ -114,6 +136,8 @@ function AssignmentRow({ assignment }: { assignment: TournamentAssignmentView })
                   type="button"
                   className="button button--primary"
                   disabled={starting}
+                  // Not `disabled` while checking: that would drop the focus.
+                  aria-disabled={waiting === undefined}
                   onClick={handleStart}
                 >
                   {starting ? 'Starting…' : 'Confirm'}
@@ -138,7 +162,7 @@ function AssignmentRow({ assignment }: { assignment: TournamentAssignmentView })
                   ref={startButtonRef}
                   type="button"
                   className="button button--primary"
-                  onClick={() => toggleConfirm(true)}
+                  onClick={() => void askToStart()}
                 >
                   Start Tournament
                 </button>
@@ -154,6 +178,16 @@ function AssignmentRow({ assignment }: { assignment: TournamentAssignmentView })
           <span className="assignment-card__no-round">No rounds started yet</span>
         )}
       </div>
+      {confirming && !!waiting && (
+        <p role="alert">
+          {waiting === 1
+            ? '1 sign-up is still waiting for your approval. They won’t be in the tournament if you start now.'
+            : `${waiting} sign-ups are still waiting for your approval. They won’t be in the tournament if you start now.`}
+        </p>
+      )}
+      {confirming && waiting === null && (
+        <p role="status">Couldn’t check whether sign-ups are still waiting for your approval.</p>
+      )}
       {startError && <p role="alert">{startError}</p>}
     </li>
   );
@@ -171,7 +205,7 @@ export function DashboardPage() {
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err instanceof ApiError ? err.code : 'Failed to load your tournaments.');
+        setError(commonErrorMessage(err, 'Something went wrong while loading. Reload the page to try again.'));
       });
     return () => {
       cancelled = true;

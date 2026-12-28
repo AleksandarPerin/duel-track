@@ -62,10 +62,10 @@ describe('roundsErrorMessage', () => {
     expect(roundsErrorMessage(api(429, 'RATE_LIMITED'))).toBe('Too many changes at once. Wait a minute, then try again.');
   });
 
-  it('falls back to the code, or to a connection message for a network failure', () => {
-    expect(roundsErrorMessage(api(500, 'INTERNAL'))).toBe('Could not save the rounds (INTERNAL). Please try again.');
+  it('falls back to a general message, or to a connection message for a network failure', () => {
+    expect(roundsErrorMessage(api(500, 'INTERNAL'))).toBe('Could not save the rounds. Please try again.');
     expect(roundsErrorMessage(api(400, 'VALIDATION_ERROR', { fieldErrors: {} }))).toBe(
-      'Could not save the rounds (VALIDATION_ERROR). Please try again.',
+      'Could not save the rounds. Please try again.',
     );
     expect(roundsErrorMessage(new TypeError('Failed to fetch'))).toBe(
       'Could not reach DuelTrack. Check your connection and try again.',

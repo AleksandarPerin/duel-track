@@ -16,18 +16,22 @@ export interface CacheFallback<T> {
 // blends live and cached data silently, so RoundPage can show a banner
 // whenever fromCache is true.
 export async function loadPlayersWithFallback(tournamentId: string): Promise<CacheFallback<TournamentPlayerView[]>> {
+  // What to report without a cached copy: the server's own refusal if there
+  // was one, so that "no access" isn't taken for "no connection".
+  let failure = new ApiError(0, 'PLAYERS_UNAVAILABLE');
   if (navigator.onLine) {
     try {
       const data = await getPlayers(tournamentId);
       await setCachedPlayers(tournamentId, data);
       return { data, fromCache: false };
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError) failure = err;
       // fall through to cache below
     }
   }
   const cached = await getCachedPlayers(tournamentId);
   if (cached) return { data: cached.data, fromCache: true, fetchedAt: cached.fetchedAt };
-  throw new ApiError(0, 'PLAYERS_UNAVAILABLE');
+  throw failure;
 }
 
 export async function loadStandingsWithFallback(

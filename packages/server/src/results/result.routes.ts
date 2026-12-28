@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
+import { isStorable } from '../validation';
 import { authenticate } from '../middleware/authenticate';
 import { AppError } from '../errors/AppError';
 import { writeAuditLog } from '../audit/audit.service';
@@ -63,14 +64,10 @@ function checkScore(d: ResultInput, ctx: z.RefinementCtx): void {
 
 const ResultInputSchema = z.object(resultFields).superRefine(checkScore);
 
-// NUL and unpaired surrogates: legal in JSON, refused by Postgres jsonb (the
-// audit entry), which would turn a bad request into a 500.
-const UNSTORABLE = /[\0\p{Surrogate}]/u;
-
 // Strict: a misspelled `reason` or `expected` must not be silently ignored.
 const ResultCorrectionSchema = z.strictObject({
   ...resultFields,
-  reason: z.string().trim().max(500).refine((s) => !UNSTORABLE.test(s)).optional(),
+  reason: z.string().trim().max(500).refine(isStorable).optional(),
   expected: z.strictObject(resultFields).optional(),
 }).superRefine(checkScore);
 

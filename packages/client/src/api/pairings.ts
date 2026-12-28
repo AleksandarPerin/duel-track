@@ -9,6 +9,8 @@ export interface PairingsResponse {
   viewer_is_organizer: boolean;
   // The tournament's latest round: rounds 1 to this one can be opened.
   current_round: number;
+  // Who won the top cut; null until it is over, and for Swiss-only events.
+  champion: string | null;
   // Whether the caller may correct results already entered in this round.
   results_correctable: boolean;
   // Closing this round starts the top cut, which makes Swiss results final.

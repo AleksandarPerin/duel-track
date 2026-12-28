@@ -31,9 +31,7 @@ export function CorrectResult({
   // Shows the stored result and re-reads the round; false if that failed.
   onCorrected: (corrected?: Result) => Promise<boolean>;
 }) {
-  const options = useMemo(() => buildScoreOptions(player1Name, player2Name), [player1Name, player2Name]);
-  const choices =
-    phase === 'elimination' ? options.filter((o) => o.input.outcome.endsWith('_win')) : options;
+  const choices = useMemo(() => buildScoreOptions(player1Name, player2Name, phase), [player1Name, player2Name, phase]);
   // The result being replaced, as it was when the form opened: a refresh
   // underneath must not make a correction look like it was based on newer data.
   const [replacing, setReplacing] = useState<ResultInput | null>(null);
@@ -68,7 +66,7 @@ export function CorrectResult({
     setError('');
     try {
       const correction = await correctResult(tournamentId, pairing.id, {
-        ...options.find((o) => o.key === scoreKey)!.input,
+        ...choices.find((o) => o.key === scoreKey)!.input,
         ...(closed ? { reason: reason.trim() } : {}),
         expected: replacing!,
       });
@@ -92,7 +90,7 @@ export function CorrectResult({
   const id = `correct-${pairing.id}`;
   return (
     <div className="correct-result">
-      <span>{scoreOptionFor(options, result)?.label ?? 'Recorded'}</span>
+      <span>{scoreOptionFor(choices, result)?.label ?? 'Recorded'}</span>
       {allowed && !open && (
         <button
           ref={buttonRef}

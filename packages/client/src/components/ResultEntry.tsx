@@ -19,17 +19,19 @@ function ResultForm({
   pairing,
   player1Name,
   player2Name,
+  phase,
   onSubmitted,
 }: {
   tournamentId: string;
   pairing: Pairing;
   player1Name: string;
   player2Name: string;
+  phase: string;
   // The stored result, or none when one turned out to be recorded already;
   // `entered` is what was picked here.
   onSubmitted: (result: Result | undefined, entered: ResultInput) => void;
 }) {
-  const scoreOptions = useMemo(() => buildScoreOptions(player1Name, player2Name), [player1Name, player2Name]);
+  const scoreOptions = useMemo(() => buildScoreOptions(player1Name, player2Name, phase), [player1Name, player2Name, phase]);
   const [scoreKey, setScoreKey] = useState(scoreOptions[0].key);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'error'; message: string } | null>(null);
@@ -186,6 +188,7 @@ export function renderResultCell({
       pairing={pairing}
       player1Name={player1Name}
       player2Name={player2Name}
+      phase={correction.phase}
       onSubmitted={onSubmitted}
     />
   );

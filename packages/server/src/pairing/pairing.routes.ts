@@ -8,6 +8,8 @@ import { publishTournamentEvent } from '../ws/broadcaster';
 import { closedResultsCorrectable } from '../results/result.correction.service';
 import { assertTournamentViewer } from '../tournaments/tournament.service';
 import { perUser } from '../middleware/rateLimits';
+import { isStorable, parseRoundNumber } from '../validation';
+import { getChampion } from './champion';
 
 const PAIRING_RATE_LIMIT = perUser({
   max: Number(process.env.PAIRING_RATE_LIMIT_MAX ?? 30),
@@ -192,6 +194,8 @@ const pairingRoutes: FastifyPluginAsync = async (fastify) => {
       if (!reason) {
         return reply.code(400).send({ error: 'REASON_REQUIRED', message: 'A reason is required to force-advance a round' });
       }
+      // The audit log could not store it, and TRN-05 requires that entry.
+      if (!isStorable(reason)) return reply.code(400).send({ error: 'INVALID_REASON' });
       const responsible = Array.isArray(body?.responsible_player_ids)
         ? (body!.responsible_player_ids as unknown[]).filter((v): v is string => typeof v === 'string')
         : [];
@@ -242,8 +246,8 @@ const pairingRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: authenticate,
       handler: async (request, reply) => {
         const id = parseUUID(request.params.id);
-        const rn = parseInt(request.params.roundNumber, 10);
-        if (!id || isNaN(rn) || rn < 1) {
+        const rn = parseRoundNumber(request.params.roundNumber);
+        if (!id || rn === null) {
           return reply.code(400).send({ error: 'INVALID_PARAMS' });
         }
 
@@ -263,6 +267,7 @@ const pairingRoutes: FastifyPluginAsync = async (fastify) => {
             ...data,
             viewer_is_organizer: isOrganizer,
             current_round: tournament.current_round,
+            champion: await getChampion(id),
             results_correctable: correctable,
             closing_starts_top_cut: data.round.status === 'active' && data.round.phase === 'swiss'
               && rn >= tournament.total_rounds && tournament.top_cut > 0,

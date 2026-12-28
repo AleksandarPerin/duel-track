@@ -1,5 +1,6 @@
 import { pool } from '../db/pool';
 import { AppError } from '../errors/AppError';
+import { isUsableName } from '../validation';
 import { EDITABLE_STATUSES, getTournament, lockEditableTournament } from './tournament.service';
 
 const MAX_CSV_PLAYERS = 512;
@@ -124,6 +125,10 @@ export async function importPlayersFromCsv(
     }
     if (trimmedName.length > 100) {
       result.errors.push({ row: rowNum, message: 'display_name exceeds 100 characters' });
+      continue;
+    }
+    if (!isUsableName(trimmedName)) {
+      result.errors.push({ row: rowNum, message: 'display_name has no visible text or contains invalid characters' });
       continue;
     }
     if (guest_email) {
