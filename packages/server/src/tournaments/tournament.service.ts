@@ -189,6 +189,11 @@ async function addPlayerInTransaction(
     let row: TournamentPlayerView;
 
     if ('user_id' in fields) {
+      // KEY SHARE: waits for a deletion of this account, and sees it.
+      const { rows: userRows } = await client.query(
+        'SELECT 1 FROM users WHERE id = $1 AND deleted_at IS NULL FOR KEY SHARE', [fields.user_id],
+      );
+      if (!userRows[0]) throw new AppError('USER_NOT_FOUND', 'User not found');
       const { rows } = await client.query<TournamentPlayerView>(
         `INSERT INTO tournament_players (tournament_id, user_id, sort_seed)
          VALUES ($1, $2, $3)
@@ -247,9 +252,6 @@ export async function addUserPlayer(
     throw new AppError('TOURNAMENT_NOT_EDITABLE', 'Cannot add players after tournament starts');
   }
 
-  const { rows: userRows } = await pool.query('SELECT id FROM users WHERE id = $1', [userId]);
-  if (!userRows[0]) throw new AppError('USER_NOT_FOUND', 'User not found');
-
   return addPlayerInTransaction(tournamentId, { user_id: userId });
 }
 
@@ -274,7 +276,7 @@ export async function removePlayer(
   tournamentId: string,
   playerId: string,
   organizerId: string,
-): Promise<{ display_name: string | null }> {
+): Promise<{ display_name: string | null; user_id: string | null }> {
   const tournament = await getTournament(tournamentId);
   if (tournament.organizer_id !== organizerId) {
     throw new AppError('FORBIDDEN', 'Only the organizer can remove players');
@@ -289,9 +291,9 @@ export async function removePlayer(
     await lockEditableTournament(client, tournamentId, 'remove players');
     // Returns the name as it was at deletion, for the audit entry — the row is
     // gone afterwards, so the log can't look it up later.
-    const { rows } = await client.query<{ display_name: string | null }>(
+    const { rows } = await client.query<{ display_name: string | null; user_id: string | null }>(
       `DELETE FROM tournament_players tp WHERE tp.id = $1 AND tp.tournament_id = $2
-       RETURNING COALESCE((SELECT u.display_name FROM users u WHERE u.id = tp.user_id), tp.guest_name) AS display_name`,
+       RETURNING COALESCE((SELECT u.display_name FROM users u WHERE u.id = tp.user_id), tp.guest_name) AS display_name, tp.user_id`,
       [playerId, tournamentId],
     );
     if (!rows[0]) throw new AppError('PLAYER_NOT_FOUND', 'Player not found in this tournament');

@@ -105,6 +105,7 @@ a {
 }
 
 .app-header__name {
+  color: #fff;
   opacity: 0.9;
   white-space: nowrap;
   overflow: hidden;

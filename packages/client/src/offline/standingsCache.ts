@@ -49,3 +49,15 @@ export async function setCachedPlayers(
   const db = await openDb();
   await db.put('cachedPlayers', { tournamentId, data, fetchedAt: Date.now() }, tournamentId);
 }
+
+// The names in these copies aren't kept on a phone for longer than on the
+// server; without maxAgeMs everything goes (the account was deleted).
+export async function clearCachedNames(maxAgeMs = 0): Promise<void> {
+  const db = await openDb();
+  for (const store of ['cachedStandings', 'cachedPlayers'] as const) {
+    for (const key of await db.getAllKeys(store)) {
+      const entry = await db.get(store, key);
+      if (entry && Date.now() - entry.fetchedAt >= maxAgeMs) await db.delete(store, key);
+    }
+  }
+}

@@ -148,6 +148,8 @@ export function describeAuditEntry(entry: AuditLogView): string {
       const name = str(detail.display_name) ?? player;
       return name ? `Removed player ${name}` : 'Removed a player';
     }
+    case 'player.name_deleted':
+      return 'Deleted a player’s name';
     case 'players.imported': {
       const errors = num(detail.errors) ?? 0;
       return `Imported players from CSV: ${num(detail.imported) ?? 0} added, ${num(detail.skipped) ?? 0} skipped${

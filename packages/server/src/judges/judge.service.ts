@@ -65,7 +65,7 @@ export async function assignJudge(
     }
 
     const { rows: userRows } = await client.query<{ display_name: string; email: string }>(
-      'SELECT display_name, email FROM users WHERE id = $1',
+      'SELECT display_name, email FROM users WHERE id = $1 AND deleted_at IS NULL FOR KEY SHARE',
       [targetUserId],
     );
     const user = userRows[0];

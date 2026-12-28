@@ -314,7 +314,8 @@ export async function linkPlayerToUser(
     }
 
     const { rows: userRows } = await client.query<{ display_name: string }>(
-      'SELECT display_name FROM users WHERE id = $1',
+      // KEY SHARE: waits for a deletion of this account, and sees it.
+      'SELECT display_name FROM users WHERE id = $1 AND deleted_at IS NULL FOR KEY SHARE',
       [targetUserId],
     );
     const user = userRows[0];

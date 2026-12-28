@@ -1,3 +1,4 @@
+import { cleanUp } from './account/cleanup';
 import { buildApp } from './app';
 
 // Hosts wait about 30 seconds after SIGTERM before they kill the process.
@@ -31,6 +32,8 @@ async function start() {
   try {
     const port = Number(process.env.PORT ?? 3000);
     await app.listen({ port, host: '0.0.0.0' });
+    void cleanUp(app.log);
+    setInterval(() => void cleanUp(app.log), 24 * 60 * 60_000).unref();
   } catch (err) {
     app.log.error(err);
     process.exit(1);

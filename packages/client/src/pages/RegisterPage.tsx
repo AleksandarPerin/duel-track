@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import type { PublicTournamentInfo } from '@dueltrack/shared';
 import { getPublicTournamentInfo, submitRegistration } from '../api/publicRegistration';
 import { ApiError } from '../api/client';
+import { PrivacyLink } from '../components/PrivacyLink';
 import { commonErrorMessage } from '../api/errorMessages';
 import { getSessionUserId, getSessionUserName } from '../api/sessionUser';
 
@@ -167,6 +168,7 @@ export function RegisterPage() {
                 to register under your account instead of as a guest.
               </p>
             )}
+            <PrivacyLink />
           </>
         )}
       </div>

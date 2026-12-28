@@ -71,3 +71,6 @@ export const DEFAULT_ROUND_TIMER: Record<TournamentFormat, number> = {
   draft: 60,
   sealed: 60,
 };
+
+// Shown in place of the name of someone whose data was deleted.
+export const DELETED_PLAYER = 'Deleted player';

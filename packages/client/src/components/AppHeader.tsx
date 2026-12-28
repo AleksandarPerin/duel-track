@@ -101,7 +101,9 @@ export function AppHeader() {
         DuelTrack
       </Link>
       <div className="app-header__account">
-        {user && <span className="app-header__name">{user.display_name}</span>}
+        <Link to="/account" className="app-header__name">
+          {user?.display_name ?? getSessionUserName() ?? 'Your account'}
+        </Link>
         {error && (
           <span role="alert" className="app-header__error">
             {error}

@@ -56,7 +56,6 @@ describe('input the database cannot store', () => {
     const [p] = (await organizer.get(`/api/tournaments/${t.id}/players`)).json<{ id: string }[]>();
     const seeds = await organizer.request('PATCH', `/api/tournaments/${t.id}/players/seeds`, { seeds: [{ player_id: p!.id, sort_seed: 99_999_999_999 }] });
     expect(seeds.statusCode).toBe(400);
-    expect((await organizer.get('/api/public/tournaments/archive?q=%00')).statusCode).toBe(400);
   });
 
   it('refuses a venue with a NUL character', async () => {

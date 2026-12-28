@@ -1,9 +1,9 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { MIN_PLAYERS, type Tournament, type TournamentPlayerView } from '@dueltrack/shared';
+import { DELETED_PLAYER, MIN_PLAYERS, type Tournament, type TournamentPlayerView } from '@dueltrack/shared';
 import { AppHeader } from '../components/AppHeader';
 import { ApiError } from '../api/client';
-import { addGuestPlayer, getPlayers, getTournament, openRegistration, removePlayer } from '../api/tournaments';
+import { addGuestPlayer, deleteGuestName, getPlayers, getTournament, openRegistration, removePlayer } from '../api/tournaments';
 import { getSessionUserId } from '../api/sessionUser';
 import { RoundsSection } from './RoundsSection';
 import { PlayerList } from './PlayerList';
@@ -111,6 +111,22 @@ export function PlayersPage() {
       setStatus(`Removed ${player.display_name}.`);
       // The Remove button that had focus is gone; carry on from the form.
       nameRef.current?.focus();
+    } catch (err) {
+      await afterError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeleteName(player: TournamentPlayerView) {
+    if (!window.confirm(`Delete the name and email of ${player.display_name}? This can’t be undone. Their results stay.`)) return;
+    setError(null);
+    setStatus('');
+    setBusy(true);
+    try {
+      await deleteGuestName(tournamentId, player.id);
+      setPlayers((list) => (list ?? []).map((p) => (p.id === player.id ? { ...p, display_name: DELETED_PLAYER } : p)));
+      setStatus(`Name deleted. The results stay, under “${DELETED_PLAYER}”.`);
     } catch (err) {
       await afterError(err);
     } finally {
@@ -277,6 +293,9 @@ export function PlayersPage() {
               players={players}
               dropAllowed={dropAllowed}
               editable={editable}
+              organizer={tournament.organizer_id === getSessionUserId()}
+              over={tournament.status === 'completed' || tournament.status === 'archived'}
+              onDeleteName={handleDeleteName}
               busy={busy}
               onRemove={handleRemove}
               onDropStart={() => {

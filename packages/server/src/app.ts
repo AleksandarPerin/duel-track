@@ -23,6 +23,7 @@ import archiveRoutes from './archive/archive.routes';
 import wsRoutes from './ws/ws.routes';
 import { closeBroadcaster } from './ws/broadcaster';
 import { closeSockets } from './ws/closeSockets';
+import accountRoutes, { guestNameRoutes } from './account/account.routes';
 import apiTokensRoutes from './api-tokens/api-tokens.routes';
 import externalRoutes from './external/external.routes';
 import { resolveTrustProxy, trustProxyWarning } from './config/trustProxy';
@@ -146,6 +147,8 @@ export async function buildApp() {
   await app.register(publicRoutes, { prefix: '/api/public' });
   await app.register(archiveRoutes, { prefix: '/api/public' });
   await app.register(wsRoutes, { prefix: '/api/public' });
+  await app.register(accountRoutes, { prefix: '/api/account' });
+  await app.register(guestNameRoutes, { prefix: '/api/tournaments' });
   await app.register(apiTokensRoutes, { prefix: '/api/api-tokens' });
   await app.register(externalRoutes, { prefix: '/api/external/v1' });
 
