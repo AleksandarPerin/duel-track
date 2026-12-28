@@ -74,6 +74,8 @@ test('a forgotten password can be replaced through an emailed link', async ({ pa
   const account = await newAccount(request);
   await page.goto('/login');
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  // The sign-in page has an Email field too, and stays up for a moment.
+  await expect(page.getByRole('heading', { name: 'Forgot your password?' })).toBeVisible();
   await expectNoSideways(page);
   await page.getByLabel('Email').fill(account.email);
   await page.getByRole('button', { name: 'Email me a link' }).click();
@@ -121,6 +123,8 @@ test('choosing a new password keeps the way back to the tournament', async ({ pa
   await page.goto(`/register/${token}`);
   await page.getByRole('link', { name: 'Sign in' }).click();
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  // The sign-in page has an Email field too, and stays up for a moment.
+  await expect(page.getByRole('heading', { name: 'Forgot your password?' })).toBeVisible();
   await page.getByLabel('Email').fill(account.email);
   await page.getByRole('button', { name: 'Email me a link' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
