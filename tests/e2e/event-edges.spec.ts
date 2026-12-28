@@ -163,3 +163,41 @@ test('a 100-character name without spaces fits a phone screen everywhere', async
     expect(await overflow(), path).toBeLessThanOrEqual(0);
   }
 });
+
+// As a TO or player, I can follow a Top 8 as a fixed bracket (MTR 10.4).
+test('in a Top 8 the winner of table 1 meets the winner of table 4, also after an upset', async ({ page, browser, request }) => {
+  const organizer = await newAccount(request);
+  const t = await tournamentOwnedBy(request, organizer, { players: EIGHT });
+  const h = await headers(request);
+  expect((await request.patch(`/api/tournaments/${t.id}`, { headers: h, data: { top_cut: 8 } })).ok()).toBe(true);
+  expect((await request.post(`/api/tournaments/${t.id}/start`, { headers: h, data: {} })).status()).toBe(201);
+  for (const round of [1, 2, 3]) await playRound(request, t.id, round);
+
+  await signIn(page, organizer);
+  await page.goto(`/t/${t.id}/r/4`);
+  const winners: string[] = [];
+  for (const table of [1, 2, 3, 4]) {
+    const select = page.getByLabel(`Result for table ${table}`);
+    // Table 1 is the upset: seed 8 (the second player) beats seed 1.
+    const choice = select.getByRole('option', { name: / wins 2–0$/ }).nth(table === 1 ? 1 : 0);
+    const label = (await choice.textContent())!;
+    winners.push(label.replace(' wins 2–0', ''));
+    await select.selectOption({ label });
+    const row = page.getByRole('table').first().getByRole('row').filter({ has: page.getByRole('cell', { name: String(table), exact: true }) });
+    await row.getByRole('button', { name: 'Submit result' }).click();
+    await expect(row).toContainText(label);
+  }
+  await page.getByRole('button', { name: 'Close Round 4' }).click();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page).toHaveURL(new RegExp(`/t/${t.id}/r/5$`));
+
+  const visitor = await browser.newPage();
+  await visitor.goto(`/t/${t.id}`);
+  for (const [viewer, name] of [[page, 'TO'], [visitor, 'public']] as const) {
+    for (const [table, pair] of [[1, [0, 3]], [2, [1, 2]]] as const) {
+      const row = viewer.getByRole('row').filter({ has: viewer.getByRole('cell', { name: String(table), exact: true }) }).first();
+      for (const i of pair) await expect(row, `${name}, table ${table}`).toContainText(winners[i]!);
+    }
+  }
+  await visitor.close();
+});
